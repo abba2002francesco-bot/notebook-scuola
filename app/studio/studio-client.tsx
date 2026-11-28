@@ -180,6 +180,7 @@ export default function StudioClient() {
   const [bookmarkBusyId, setBookmarkBusyId] = useState<string | null>(null);
   const [aiReady, setAiReady] = useState(false);
   const [aiConfigured, setAiConfigured] = useState(false);
+  const [consentMutationsEnabled, setConsentMutationsEnabled] = useState(false);
   const [aiConsent, setAiConsent] = useState<StudyAiConsent | null>(null);
   const [aiConsentAccepted, setAiConsentAccepted] = useState(false);
   const [aiConsentBusy, setAiConsentBusy] = useState(false);
@@ -209,14 +210,17 @@ export default function StudioClient() {
       const result = await response.json().catch(() => ({})) as {
         ready?: boolean;
         configured?: boolean;
+        consent_mutations_enabled?: boolean;
         consent?: StudyAiConsent;
       };
       setAiReady(response.ok && result.ready === true);
       setAiConfigured(response.ok && result.configured === true);
+      setConsentMutationsEnabled(response.ok && result.consent_mutations_enabled === true);
       setAiConsent(result.consent ?? null);
     } catch {
       setAiReady(false);
       setAiConfigured(false);
+      setConsentMutationsEnabled(false);
       setAiConsent(null);
     } finally {
       setAiStatusLoading(false);
@@ -225,6 +229,10 @@ export default function StudioClient() {
 
   async function submitAiConsent(action: "grant" | "request_parent" | "withdraw") {
     if (aiConsentBusy) return;
+    if (!consentMutationsEnabled) {
+      setAiConsentNotice("Questa è una Preview di collaudo: non vengono registrati consensi, inviate email o modificate autorizzazioni reali.");
+      return;
+    }
     if (action === "grant" && !aiConsentAccepted) {
       setAiConsentNotice("Per proseguire devi leggere l'informativa e selezionare la casella di consenso.");
       return;
@@ -1337,6 +1345,12 @@ export default function StudioClient() {
                 color: "var(--ink)",
               }}
             >
+              {!consentMutationsEnabled && (
+                <p style={{ margin: "0 0 12px", lineHeight: 1.55, color: "var(--muted)" }}>
+                  <strong>Modalità Preview:</strong> puoi controllare questa schermata, ma le azioni di consenso sono disabilitate.
+                  Nessuna scelta verrà registrata e nessuna email sarà inviata.
+                </p>
+              )}
               {aiConsent?.consent_status === "granted" ? (
                 <>
                   <strong>Consenso per l'assistente AI registrato</strong>
@@ -1348,7 +1362,7 @@ export default function StudioClient() {
                   <button
                     type="button"
                     className="button button-secondary"
-                    disabled={aiConsentBusy}
+                    disabled={aiConsentBusy || !consentMutationsEnabled}
                     onClick={() => void submitAiConsent("withdraw")}
                   >
                     {aiConsentBusy ? "Aggiornamento…" : "Revoca consenso AI"}
@@ -1376,7 +1390,7 @@ export default function StudioClient() {
                   <button
                     type="button"
                     className="button button-primary"
-                    disabled={aiConsentBusy || !aiConsentAccepted}
+                    disabled={aiConsentBusy || !aiConsentAccepted || !consentMutationsEnabled}
                     onClick={() => void submitAiConsent("grant")}
                   >
                     {aiConsentBusy ? "Registrazione…" : "Acconsento e attivo il consenso AI"}
@@ -1393,7 +1407,7 @@ export default function StudioClient() {
                   <button
                     type="button"
                     className="button button-primary"
-                    disabled={aiConsentBusy}
+                    disabled={aiConsentBusy || !consentMutationsEnabled}
                     onClick={() => void submitAiConsent("request_parent")}
                   >
                     {aiConsentBusy ? "Invio della richiesta…" : "Invia richiesta al genitore o tutore"}
