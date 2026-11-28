@@ -1164,7 +1164,7 @@ async function chunkSource(request: Request, userId: string) {
 
 
 const AI_MODEL_ALLOWLIST = new Set(["openai/gpt-oss-120b", "openai/gpt-oss-20b"]);
-const AI_DAILY_GLOBAL_LIMIT = 40;
+const AI_DAILY_GLOBAL_LIMIT = 20;
 const AI_DAILY_USER_LIMIT = 5;
 const AI_MAX_INPUT_CHARS = 5_000;
 const AI_MAX_OUTPUT_TOKENS = 800;
@@ -1347,14 +1347,14 @@ async function createStudyChatResponse(request: Request, userId: string) {
     .eq("workspace_id", workspaceId)
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
-    .limit(8);
+    .limit(4);
   if (historyError) {
     console.error("[study-api] chat history failed", historyError.code ?? "unknown");
     return json({ error: "Non è stato possibile caricare il contesto della conversazione." }, 503);
   }
 
   const history = [...(previousMessages ?? [])].reverse()
-    .map((item) => ({ role: item.role, content: item.content }));
+    .map((item) => ({ role: item.role, content: item.content.slice(0, 2_600) }));
   const systemPrompt = [
     "Sei Notebook Scuola, un tutor didattico in lingua italiana.",
     "Rispondi alla domanda usando esclusivamente i passaggi delle fonti forniti nel messaggio successivo.",
@@ -1469,7 +1469,11 @@ async function createStudyChatResponse(request: Request, userId: string) {
   const title = conversation.title === "Nuova conversazione"
     ? question.replace(/\s+/g, " ").slice(0, 150)
     : conversation.title;
-  await Promise.all([
+  const inputTokens = Math.max(0, Math.trunc(usageInfo.prompt_tokens ?? 0));
+  const outputTokens = Math.max(0, Math.trunc(usageInfo.completion_tokens ?? 0));
+  // Groq published standard price for openai/gpt-oss-120b: $0.15/M input, $0.60/M output.
+  const estimatedCostUsd = (inputTokens * 0.15 + outputTokens * 0.60) / 1_000_000;
+  const [conversationUpdate, workspaceUpdate, usageInsert] = await Promise.all([
     studyAdmin.from("study_conversations")
       .update({ title, updated_at: now })
       .eq("id", conversationId)
@@ -1486,11 +1490,18 @@ async function createStudyChatResponse(request: Request, userId: string) {
       provider: "groq",
       model_id: config.model,
       feature: "chat",
-      input_tokens: Math.max(0, Math.trunc(usageInfo.prompt_tokens ?? 0)),
-      output_tokens: Math.max(0, Math.trunc(usageInfo.completion_tokens ?? 0)),
-      estimated_cost_usd: 0,
+      input_tokens: inputTokens,
+      output_tokens: outputTokens,
+      estimated_cost_usd: estimatedCostUsd,
     }),
   ]);
+  if (conversationUpdate.error || workspaceUpdate.error || usageInsert.error) {
+    console.error("[study-api] chat metadata persistence failed", {
+      conversation: conversationUpdate.error?.code ?? null,
+      workspace: workspaceUpdate.error?.code ?? null,
+      usage: usageInsert.error?.code ?? null,
+    });
+  }
 
   return json({
     messages: savedMessages,
