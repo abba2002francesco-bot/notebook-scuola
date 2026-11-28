@@ -16,8 +16,8 @@ function normalizeName(value: string) {
 }
 
 export async function POST(request: NextRequest) {
-  if (process.env.VERCEL_ENV === "preview") {
-    return errorJson("Le decisioni genitoriali reali sono disabilitate nella Preview. Nessuna autorizzazione viene registrata in questo ambiente.", 409);
+  if (process.env.VERCEL_ENV !== "production") {
+    return errorJson("Le decisioni genitoriali sono abilitate soltanto nel sito pubblico di produzione. Nessuna autorizzazione viene registrata in questo ambiente.", 409);
   }
   let body: { token?: unknown; action?: unknown; guardianName?: unknown; guardianRelationship?: unknown; accepted?: unknown };
   try {
