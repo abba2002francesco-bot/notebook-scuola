@@ -215,7 +215,7 @@ export default function StudioClient() {
       };
       setAiReady(response.ok && result.ready === true);
       setAiConfigured(response.ok && result.configured === true);
-      setConsentMutationsEnabled(response.ok && result.consent_mutations_enabled === true);
+      setConsentMutationsEnabled(result.consent_mutations_enabled === true);
       setAiConsent(result.consent ?? null);
     } catch {
       setAiReady(false);
