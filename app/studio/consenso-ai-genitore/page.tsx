@@ -14,10 +14,11 @@ export default function AiGuardianConsentPage() {
   const [success, setSuccess] = useState("");
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const value = params.get("token") || "";
+    const query = new URLSearchParams(window.location.search);
+    const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const value = fragment.get("token") || query.get("token") || "";
     setToken(value);
-    if (params.has("token")) {
+    if (fragment.has("token") || query.has("token")) {
       window.history.replaceState(null, "", window.location.pathname);
     }
   }, []);
