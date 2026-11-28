@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy" },
 };
 
-const updatedAt = "23 novembre 2026";
+const updatedAt = "28 novembre 2026";
 
 export default function PrivacyPage() {
   return (
@@ -80,7 +80,21 @@ export default function PrivacyPage() {
             L’invio a Gemini è facoltativo e subordinato a una scelta separata, non preselezionata, nell’interfaccia. Se non viene autorizzato, i campi possono essere compilati manualmente. Le condizioni di trattamento di Google dipendono dal livello Gemini API effettivamente applicato: per il Free Tier Google indica che i prompt possono essere utilizzati per migliorare i prodotti; per il Paid Tier indica che i prompt non vengono utilizzati a tale scopo. Il Titolare deve mantenere allineato il livello del progetto alle informazioni mostrate all’utente. Notebook Scuola non vende i dati Google e non li usa per pubblicità.
           </p>
 
-          <h3>3.5 Dati tecnici e statistiche</h3>
+          <h3>3.5 Studio e assistente AI</h3>
+          <p>
+            Nell'area Studio l'utente può caricare file PDF, DOCX e PPTX, che vengono conservati in un archivio privato e sottoposti a estrazione del testo e suddivisione in segmenti per consentire la ricerca nei documenti. Il servizio può inoltre conservare appunti, conversazioni, messaggi, risposte e riferimenti alle pagine delle fonti nel database privato di Notebook Scuola. Questi contenuti non sono pubblici e sono associati all'account che li ha caricati o creati.
+          </p>
+          <p>
+            Soltanto dopo il consenso specifico dell'utente o, nei casi previsti dal percorso di registrazione, del genitore o tutore, quando l'utente invia una domanda all'assistente AI, Notebook Scuola trasmette a Groq la domanda, fino a 6 estratti pertinenti recuperati dai documenti (ciascuno limitato tecnicamente a 1.800 caratteri), i relativi nomi dei file e riferimenti alle pagine, e fino a 4 messaggi precedenti della conversazione, ciascuno limitato tecnicamente a 2.600 caratteri. Non viene inviato tramite la richiesta AI il file originale completo né l'intero archivio delle fonti. La risposta generata e i riferimenti alle fonti utilizzate vengono restituiti a Notebook Scuola e salvati nella cronologia privata.
+          </p>
+          <p>
+            Il provider configurato è GroqCloud, che elabora le richieste con infrastruttura negli Stati Uniti. Il Titolare dichiara di avere configurato la modalità Zero Data Retention (ZDR); quando tale impostazione è effettivamente attiva per l'organizzazione e per l'API utilizzata, Groq dichiara di non conservare input e output per finalità di affidabilità e monitoraggio degli abusi. I metadati tecnici di utilizzo continuano a essere raccolti e non includono il contenuto delle richieste o delle risposte. La ZDR non elimina il trasferimento dei dati negli Stati Uniti e non incide sulla conservazione della cronologia e dei file nel database di Notebook Scuola. Dettagli: <a href="https://console.groq.com/docs/your-data" target="_blank" rel="noreferrer">informazioni sul trattamento dei dati in GroqCloud</a>.
+          </p>
+          <p>
+            L'assistente è facoltativo. Se il consenso non viene prestato o viene revocato, le funzioni Studio che non richiedono il provider AI restano separate e la richiesta non viene trasmessa a Groq. Le risposte generate possono contenere errori o omissioni e devono essere verificate dallo studente; l'assistente non sostituisce il docente e non assume decisioni con effetti giuridici sull'utente.
+          </p>
+
+          <h3>3.6 Dati tecnici e statistiche</h3>
           <p>
             Il sito è ospitato su Vercel e integra Vercel Web Analytics. Secondo la documentazione del fornitore, Web Analytics non utilizza cookie di terze parti e genera statistiche aggregate a partire da dati anonimizzati o pseudonimizzati, che possono includere data e ora della visualizzazione, pagina visitata, provenienza, area geografica approssimativa, tipo di dispositivo, sistema operativo e browser. Vercel descrive un identificatore di visita basato su hash con durata di sessione limitata. Per i dettagli aggiornati si rinvia alla <a href="https://vercel.com/docs/analytics/privacy-policy" target="_blank" rel="noreferrer">documentazione privacy di Vercel Analytics</a>.
           </p>
@@ -93,14 +107,15 @@ export default function PrivacyPage() {
             <li><strong>Creare e gestire account, autenticare gli utenti, mantenere profili e consentire pubblicazione, modifica, commenti, voti e preferiti:</strong> esecuzione del servizio richiesto e delle condizioni d’uso, art. 6, par. 1, lett. b) GDPR.</li>
             <li><strong>Proteggere il sito, prevenire abusi, gestire segnalazioni e mantenere sicurezza e funzionamento:</strong> legittimo interesse del Titolare, art. 6, par. 1, lett. f) GDPR, da bilanciare con i diritti degli utenti.</li>
             <li><strong>Collegare l’account Google e leggere i metadati del notebook selezionato:</strong> richiesta volontaria dell’utente e autorizzazione OAuth Google; il collegamento può essere interrotto in qualsiasi momento.</li>
-            <li><strong>Inviare a Gemini il titolo e i metadati delle fonti per generare suggerimenti:</strong> consenso facoltativo dell’utente, art. 6, par. 1, lett. a) GDPR, revocabile interrompendo l’uso della funzione e modificando la scelta nell’interfaccia, ove disponibile.</li>
+            <li><strong>Inviare a Gemini il titolo e i metadati delle fonti per generare suggerimenti:</strong> consenso facoltativo dell’utente, art. 6, par. 1, lett. a) GDPR, revocabile modificando la scelta nell’interfaccia, ove disponibile.</li>
+            <li><strong>Utilizzare l'assistente AI Studio:</strong> consenso specifico e facoltativo dell'utente, art. 6, par. 1, lett. a) GDPR; per gli account che seguono il percorso di registrazione con consenso genitoriale, è richiesta una distinta autorizzazione del genitore o tutore. Il consenso può essere revocato dall'area Studio e, per i genitori, anche contattando il Titolare.</li>
             <li><strong>Rispettare obblighi di legge e richieste legittime delle autorità:</strong> adempimento di obblighi legali, art. 6, par. 1, lett. c) GDPR, quando applicabile.</li>
             <li><strong>Misurare in forma aggregata l’utilizzo del sito:</strong> interesse a comprendere il funzionamento e migliorare il servizio; la base giuridica e l’eventuale necessità di ulteriori misure devono essere confermate dal Titolare prima del lancio.</li>
           </ul>
 
           <h2>5. Natura dei dati e conseguenze del mancato conferimento</h2>
           <p>
-            L’indirizzo email e i dati strettamente necessari all’autenticazione sono necessari per creare e utilizzare un account. Senza tali dati non è possibile offrire le funzioni riservate agli utenti registrati. La connessione Google e l’invio di metadati a Gemini sono facoltativi: senza di essi l’utente può compilare manualmente i campi della scheda, nei limiti delle funzioni disponibili. I campi indicati come facoltativi nel modulo non sono necessari per inviare una scheda.
+            L’indirizzo email e i dati strettamente necessari all’autenticazione sono necessari per creare e utilizzare un account. Senza tali dati non è possibile offrire le funzioni riservate agli utenti registrati. La connessione Google, l’invio di metadati a Gemini e l'utilizzo dell'assistente AI Studio sono facoltativi. Se l'utente non autorizza l'assistente, o revoca il consenso, può continuare a utilizzare le funzioni di Studio che non richiedono l'elaborazione AI. I campi indicati come facoltativi nel modulo non sono necessari per inviare una scheda.
           </p>
 
           <h2>6. Destinatari e fornitori</h2>
@@ -109,6 +124,7 @@ export default function PrivacyPage() {
             <li><strong>Supabase:</strong> autenticazione, database e archiviazione delle immagini di anteprima;</li>
             <li><strong>Vercel:</strong> hosting, distribuzione del sito e statistiche Web Analytics;</li>
             <li><strong>Google:</strong> autenticazione OAuth, Gemini Notebook API per leggere i notebook e i metadati autorizzati dall’utente, Gemini API per i suggerimenti AI facoltativi e Google Fonts;</li>
+            <li><strong>Groq:</strong> elaborazione delle domande, degli estratti di documenti e dei messaggi strettamente necessari alle risposte dell'assistente AI Studio, soltanto dopo il consenso specifico;</li>
             <li><strong>Resend:</strong> invio delle email di verifica, inviti agli studenti e richieste di consenso genitoriale;</li>
             <li><strong>OVHcloud:</strong> registrazione e gestione del dominio e dei relativi DNS.</li>
           </ul>
@@ -118,7 +134,7 @@ export default function PrivacyPage() {
 
           <h2>7. Trasferimenti fuori dallo Spazio economico europeo</h2>
           <p>
-            Il progetto Supabase utilizzato da Notebook Scuola è ospitato nella regione <strong>eu-west-1 (Irlanda)</strong>. I fornitori possono utilizzare infrastrutture o sub-responsabili anche al di fuori dello Spazio economico europeo; gli eventuali trasferimenti sono disciplinati dalle condizioni contrattuali dei singoli fornitori e, quando necessario, da decisioni di adeguatezza o garanzie appropriate previste dal GDPR, incluse le clausole contrattuali standard. Le informazioni aggiornate su localizzazione, sub-responsabili e garanzie sono contenute nelle informative e negli accordi dei fornitori.
+            Il progetto Supabase utilizzato per i dati dell'area Studio è ospitato nella regione <strong>eu-west-1 (Irlanda)</strong>. Per l'assistente AI, i dati selezionati vengono trasferiti a GroqCloud, che dichiara di utilizzare infrastruttura GCP negli <strong>Stati Uniti</strong>. Groq indica che, ove applicabili, i trasferimenti possono essere disciplinati da clausole contrattuali standard (SCC) incluse nel proprio Data Processing Addendum. La base e le garanzie effettivamente applicabili devono essere verificate dal Titolare sulla documentazione contrattuale del proprio account e sugli eventuali sub-responsabili. La modalità ZDR non cambia il luogo di elaborazione e non elimina il trasferimento internazionale.
           </p>
 
           <h2>8. Tempi di conservazione</h2>
@@ -129,6 +145,8 @@ export default function PrivacyPage() {
             <li><strong>Segnalazioni:</strong> per il tempo necessario a esaminarle e documentare la gestione, poi cancellate o rese non identificabili quando non più necessarie.</li>
             <li><strong>Collegamento Google:</strong> il cookie cifrato ha una durata tecnica massima configurata di 60 giorni, salvo scollegamento anticipato; il cookie temporaneo OAuth dura 10 minuti. La revoca presso Google può essere effettuata anche dalle impostazioni dell’Account Google.</li>
             <li><strong>Richieste di registrazione e consenso genitoriale:</strong> i link di autorizzazione hanno le scadenze indicate sopra; i dati della richiesta e la prova del consenso sono conservati per la durata necessaria a gestire la registrazione, documentare l’autorizzazione e tutelare eventuali diritti, e successivamente cancellati o resi non identificabili quando non più necessari.</li>
+            <li><strong>File, testi estratti, appunti e conversazioni Studio:</strong> restano nel database e nell'archivio privato finché l'utente non li elimina o non chiede la cancellazione dell'account, salvo obblighi legali o necessità di tutela dei diritti; i backup seguono i periodi tecnici del fornitore.</li>
+            <li><strong>Eventi di consenso AI:</strong> registrazione, versione del testo, richiesta al genitore e revoca sono conservati per documentare le scelte e gestire le richieste; i token dei link genitoriali sono conservati solo come hash e il link scade dopo 48 ore. La durata definitiva della conservazione documentale deve essere definita dal Titolare in base agli obblighi applicabili.</li>
             <li><strong>Identificatori anti-abuso:</strong> gli identificatori hash utilizzati per i limiti alle richieste sono associati a finestre di conteggio di un’ora; quando la funzione di controllo viene eseguita, elimina le righe non aggiornate da più di 48 ore.</li>
             <li><strong>Statistiche:</strong> secondo i periodi e le modalità indicati da Vercel per Web Analytics; il fornitore descrive un identificatore di visita di sessione eliminato dopo 24 ore e dati statistici aggregati.</li>
           </ul>
@@ -146,7 +164,7 @@ export default function PrivacyPage() {
 
           <h2>10. Minori e contenuti scolastici</h2>
           <p>
-            Notebook Scuola è rivolto alla condivisione di risorse di studio e può essere utilizzato da persone in età scolastica. Per gli utenti che dichiarano meno di 14 anni, il sistema non consente di creare l’account prima che un genitore o tutore abbia ricevuto la richiesta, dichiarato la propria responsabilità ed espresso il consenso; solo dopo viene inviato allo studente il link personale per completare la registrazione. Per gli utenti di almeno 14 anni viene inviato un link personale di verifica alla casella dello studente. La data di nascita viene utilizzata per individuare il percorso e non è salvata nella richiesta di autorizzazione genitoriale. Gli utenti non devono pubblicare dati personali, immagini identificabili, voti, documenti scolastici o altre informazioni riservate di terzi, soprattutto di minori.
+            Notebook Scuola è rivolto anche a persone in età scolastica. Per gli utenti che dichiarano meno di 14 anni, l'account viene creato soltanto dopo l'autorizzazione del genitore o tutore; per gli utenti di almeno 14 anni è prevista la verifica personale dell'indirizzo email. La data di nascita viene utilizzata per individuare il percorso e non è salvata nella richiesta di autorizzazione genitoriale. Per l'assistente AI è previsto un consenso aggiuntivo e distinto: gli account verificati nel percorso 14+ possono esprimerlo personalmente; gli account creati tramite autorizzazione parentale richiedono una nuova autorizzazione specifica inviata allo stesso indirizzo del genitore o tutore già verificato. L'assistente resta bloccato finché il consenso richiesto non è registrato e può essere disattivato mediante revoca. Questo flusso è una misura prudenziale per il servizio e non sostituisce la verifica, da parte del Titolare, degli obblighi normativi e contrattuali applicabili. Gli utenti non devono caricare o condividere dati personali, immagini identificabili, voti o documenti scolastici di terzi non necessari, soprattutto se riguardano altri minori.
           </p>
 
           <h2>11. Sicurezza</h2>
