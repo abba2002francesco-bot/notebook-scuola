@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/termini" },
 };
 
-const updatedAt = "23 novembre 2026";
+const updatedAt = "28 novembre 2026";
 
 export default function TermsPage() {
   return (
@@ -66,6 +66,12 @@ export default function TermsPage() {
           <p>
             Se l’utente autorizza la funzione, Notebook Scuola può inviare a Gemini il titolo del notebook e i metadati delle fonti (nome, tipo e stato) per ricevere suggerimenti su materia, livello, argomento, descrizione e tag. La funzione, secondo l’integrazione attuale, non legge né invia a Gemini il testo integrale delle fonti, le conversazioni o gli artefatti di NotebookLM. I suggerimenti possono essere incompleti o inesatti: l’utente deve verificarli e correggerli prima della pubblicazione. L’utente rimane responsabile dei contenuti che decide di pubblicare.
           </p>
+          <h3>Assistente AI nell'area Studio</h3>
+          <p>
+            L'assistente AI Studio è una funzione facoltativa e separata. Dopo il consenso specifico dell'utente o, per gli account registrati tramite autorizzazione parentale, dopo una distinta autorizzazione del genitore o tutore, Notebook Scuola può inviare a Groq la domanda, fino a 6 brevi estratti pertinenti dei file caricati e fino a 4 messaggi precedenti della conversazione. Il file originale completo non viene inviato nella richiesta AI. Il provider elabora le richieste con infrastruttura negli Stati Uniti; i dettagli sono descritti nell'<Link href="/privacy">Informativa privacy</Link>.
+          </p>
+          <p>
+            Le risposte AI sono generate automaticamente, possono contenere errori, omissioni, riferimenti incompleti o calcoli sbagliati e non costituiscono consulenza professionale né una valutazione scolastica. L'utente deve verificare le risposte confrontandole con le fonti e con il docente, soprattutto prima di utilizzarle in compiti, verifiche o decisioni importanti. Non è consentito caricare materiali che l'utente non ha diritto di trattare o condividere, né dati personali o documenti riservati di altre persone, in particolare di minori. Il consenso è facoltativo e può essere revocato; in assenza di consenso o dopo la revoca, l'assistente non può essere utilizzato.
 
           <h2>6. Contenuti e servizi di terzi</h2>
           <p>
