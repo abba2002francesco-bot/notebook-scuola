@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, BookOpen, Bookmark, Check, FileQuestion, FileText, Image, Layers, LoaderCircle, Map, Menu, MessageCircle, Mic, Plus, Presentation, Send, Sparkles, StickyNote, Trash2, Upload, Video, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Bookmark, Check, FileQuestion, FileText, Flag, Image, Layers, LoaderCircle, Map, Menu, MessageCircle, Mic, Plus, Presentation, Send, Sparkles, StickyNote, Trash2, Upload, Video, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
 import { supabase } from "@/lib/supabase";
@@ -182,6 +182,9 @@ export default function StudioClient() {
   const [aiReady, setAiReady] = useState(false);
   const [aiConfigured, setAiConfigured] = useState(false);
   const [consentMutationsEnabled, setConsentMutationsEnabled] = useState(false);
+  const [previewTestMode, setPreviewTestMode] = useState(false);
+  const [reportingMessageId, setReportingMessageId] = useState<string | null>(null);
+  const [reportedMessageIds, setReportedMessageIds] = useState<string[]>([]);
   const [aiConsent, setAiConsent] = useState<StudyAiConsent | null>(null);
   const [aiConsentAccepted, setAiConsentAccepted] = useState(false);
   const [legacyAgeAccepted, setLegacyAgeAccepted] = useState(false);
@@ -213,16 +216,19 @@ export default function StudioClient() {
         ready?: boolean;
         configured?: boolean;
         consent_mutations_enabled?: boolean;
+        preview_test_mode?: boolean;
         consent?: StudyAiConsent;
       };
       setAiReady(response.ok && result.ready === true);
       setAiConfigured(response.ok && result.configured === true);
       setConsentMutationsEnabled(result.consent_mutations_enabled === true);
+      setPreviewTestMode(result.preview_test_mode === true);
       setAiConsent(result.consent ?? null);
     } catch {
       setAiReady(false);
       setAiConfigured(false);
       setConsentMutationsEnabled(false);
+      setPreviewTestMode(false);
       setAiConsent(null);
     } finally {
       setAiStatusLoading(false);
@@ -851,6 +857,31 @@ export default function StudioClient() {
     }
   }
 
+  async function reportStudyMessage(message: StudyMessage) {
+    if (reportingMessageId || reportedMessageIds.includes(message.id)) return;
+    setReportingMessageId(message.id);
+    setError("");
+    try {
+      const token = await getAccessToken();
+      const response = await fetch("/api/studio/report", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token,
+        },
+        body: JSON.stringify({ message_id: message.id }),
+      });
+      const result = await response.json().catch(() => ({})) as { error?: string; message?: string };
+      if (!response.ok) throw new Error(result.error || "Non è stato possibile segnalare la risposta.");
+      setReportedMessageIds((current) => [...current, message.id]);
+      setSuccess(result.message || "Segnalazione registrata.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Segnalazione non riuscita.");
+    } finally {
+      setReportingMessageId(null);
+    }
+  }
+
   function openBookmark(bookmark: StudyBookmark) {
     setActiveConversationId(bookmark.conversation_id);
     setMobilePanel(null);
@@ -1230,6 +1261,9 @@ export default function StudioClient() {
             <div className="studio-chat-heading-copy">
               <span className="studio-kicker">ASSISTENTE DI STUDIO</span>
               <h1>{activeConversation?.title || "Chat"}</h1>
+              <p style={{ margin: "5px 0 0", color: "var(--muted)", fontSize: 12, lineHeight: 1.45 }}>
+                Assistente basato su intelligenza artificiale, non su un tutor umano. Le risposte possono contenere errori: verifica sempre con le fonti e con il docente.
+              </p>
             </div>
             <span className={"studio-coming-status" + (aiReady ? " is-ready" : "")}>
               <span /> {aiStatusLoading ? "Verifica AI…" : aiReady ? "AI pronta" : "AI da configurare"}
@@ -1284,6 +1318,23 @@ export default function StudioClient() {
                       )}
                     </div>
                     <div className="studio-message-content">{message.content}</div>
+                    {message.role === "assistant" && (
+                      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
+                        <button
+                          type="button"
+                          className="studio-message-bookmark"
+                          disabled={reportingMessageId === message.id || reportedMessageIds.includes(message.id)}
+                          onClick={() => void reportStudyMessage(message)}
+                          aria-label="Segnala questa risposta"
+                          title="Segnala questa risposta"
+                        >
+                          {reportingMessageId === message.id ? <LoaderCircle size={14} /> : <Flag size={14} />}
+                          <span style={{ marginLeft: 5, fontSize: 12 }}>
+                            {reportedMessageIds.includes(message.id) ? "Segnalata" : "Segnala"}
+                          </span>
+                        </button>
+                      </div>
+                    )}
                     {message.role === "assistant" && message.citations.length > 0 && (
                       <div className="studio-message-citations" aria-label="Riferimenti alle fonti">
                         <BookOpen size={13} />
@@ -1355,10 +1406,14 @@ export default function StudioClient() {
                 color: "var(--ink)",
               }}
             >
+              {previewTestMode && (
+                <p style={{ margin: "0 0 12px", lineHeight: 1.55, color: "var(--muted)" }}>
+                  <strong>Consenso di prova Preview:</strong> la scelta viene salvata soltanto nel database DEV e non modifica il consenso del sito pubblico. È disponibile solo per account con percorso 14+ verificato; non vengono inviate email ai genitori.
+                </p>
+              )}
               {!consentMutationsEnabled && (
                 <p style={{ margin: "0 0 12px", lineHeight: 1.55, color: "var(--muted)" }}>
-                  <strong>Modalità Preview:</strong> puoi controllare questa schermata, ma le azioni di consenso sono disabilitate.
-                  Nessuna scelta verrà registrata e nessuna email sarà inviata.
+                  <strong>Modalità Preview:</strong> le azioni di consenso sono disabilitate in questo ambiente. Nessuna scelta verrà registrata e nessuna email sarà inviata.
                 </p>
               )}
               {aiConsent?.consent_status === "granted" ? (
@@ -1382,11 +1437,8 @@ export default function StudioClient() {
                 <>
                   <strong>Attiva il consenso facoltativo per l'assistente AI</strong>
                   <p style={{ margin: "7px 0 10px", color: "var(--muted)", lineHeight: 1.6 }}>
-                    Per rispondere, il servizio trasmette a Groq la tua domanda, fino a 6 brevi estratti pertinenti
-                    dei documenti e fino a 4 messaggi precedenti. Groq opera con infrastruttura negli Stati Uniti.
-                    I file originali completi non vengono inviati nella richiesta AI. Leggi la{" "}
-                    <Link href="/privacy" target="_blank">informativa privacy</Link> prima di decidere.
-                    Il consenso è facoltativo e puoi revocarlo in qualsiasi momento.
+                    Per rispondere, il servizio invia ad Anthropic tramite Claude la tua domanda, fino a 6 estratti pertinenti dei documenti e fino a 4 messaggi precedenti. Prima dell'invio la domanda viene sottoposta a un controllo automatico di sicurezza; anche la bozza della risposta viene controllata prima di essere mostrata. L'API usa il routing geografico globale predefinito e Anthropic archivia i dati negli Stati Uniti; la policy standard prevede la cancellazione degli input e output entro 30 giorni, salvo eccezioni. Notebook Scuola non dispone di un accordo ZDR. I file originali completi non vengono inviati. Leggi l'{" "}
+                    <Link href="/privacy" target="_blank">informativa privacy</Link> prima di decidere. Il consenso è facoltativo e puoi revocarlo.
                   </p>
                   <label style={{ display: "flex", alignItems: "flex-start", gap: 9, lineHeight: 1.55, marginBottom: 12 }}>
                     <input
