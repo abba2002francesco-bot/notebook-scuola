@@ -1164,7 +1164,7 @@ async function chunkSource(request: Request, userId: string) {
 
 
 const AI_MODEL_ALLOWLIST = new Set(["claude-haiku-5-5"]);
-const AI_CONSENT_VERSION = "2026-11-28-anthropic-studio-v1";
+const AI_CONSENT_VERSION = "2026-11-28-anthropic-studio-v2";
 const AI_DAILY_GLOBAL_LIMIT = 20;
 const AI_DAILY_USER_LIMIT = 5;
 const AI_MAX_INPUT_CHARS = 5_000;
