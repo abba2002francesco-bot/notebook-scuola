@@ -72,6 +72,7 @@ export default function TermsPage() {
           </p>
           <p>
             Le risposte AI sono generate automaticamente, possono contenere errori, omissioni, riferimenti incompleti o calcoli sbagliati e non costituiscono consulenza professionale né una valutazione scolastica. L'utente deve verificare le risposte confrontandole con le fonti e con il docente, soprattutto prima di utilizzarle in compiti, verifiche o decisioni importanti. Non è consentito caricare materiali che l'utente non ha diritto di trattare o condividere, né dati personali o documenti riservati di altre persone, in particolare di minori. Il consenso è facoltativo e può essere revocato; in assenza di consenso o dopo la revoca, l'assistente non può essere utilizzato.
+          </p>
 
           <h2>6. Contenuti e servizi di terzi</h2>
           <p>
