@@ -103,6 +103,14 @@ type StudyMessage = {
   created_at: string;
 };
 
+type StudyAiConsent = {
+  eligibility: "age_14_plus" | "parental_consent" | "unverified";
+  consent_status: "granted" | "not_granted" | "parent_pending" | "parent_needed" | "unverified";
+  consent_request_id?: string;
+  consent_version?: string;
+  can_self_consent: boolean;
+};
+
 type StudyBookmark = {
   id: string;
   conversation_id: string;
@@ -171,6 +179,11 @@ export default function StudioClient() {
   const [bookmarksLoading, setBookmarksLoading] = useState(false);
   const [bookmarkBusyId, setBookmarkBusyId] = useState<string | null>(null);
   const [aiReady, setAiReady] = useState(false);
+  const [aiConfigured, setAiConfigured] = useState(false);
+  const [aiConsent, setAiConsent] = useState<StudyAiConsent | null>(null);
+  const [aiConsentAccepted, setAiConsentAccepted] = useState(false);
+  const [aiConsentBusy, setAiConsentBusy] = useState(false);
+  const [aiConsentNotice, setAiConsentNotice] = useState("");
   const [aiStatusLoading, setAiStatusLoading] = useState(false);
   const [chatDraft, setChatDraft] = useState("");
   const [chatSending, setChatSending] = useState(false);
@@ -193,14 +206,53 @@ export default function StudioClient() {
         headers: { Authorization: "Bearer " + token },
         cache: "no-store",
       });
-      const result = await response.json().catch(() => ({})) as { ready?: boolean };
+      const result = await response.json().catch(() => ({})) as {
+        ready?: boolean;
+        configured?: boolean;
+        consent?: StudyAiConsent;
+      };
       setAiReady(response.ok && result.ready === true);
+      setAiConfigured(response.ok && result.configured === true);
+      setAiConsent(result.consent ?? null);
     } catch {
       setAiReady(false);
+      setAiConfigured(false);
+      setAiConsent(null);
     } finally {
       setAiStatusLoading(false);
     }
   }, [getAccessToken]);
+
+  async function submitAiConsent(action: "grant" | "request_parent" | "withdraw") {
+    if (aiConsentBusy) return;
+    if (action === "grant" && !aiConsentAccepted) {
+      setAiConsentNotice("Per proseguire devi leggere l'informativa e selezionare la casella di consenso.");
+      return;
+    }
+    setAiConsentBusy(true);
+    setAiConsentNotice("");
+    setError("");
+    try {
+      const token = await getAccessToken();
+      const response = await fetch("/api/studio/ai-consent", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token,
+        },
+        body: JSON.stringify({ action, accepted: action === "grant" }),
+      });
+      const result = await response.json().catch(() => ({})) as { message?: string; error?: string };
+      if (!response.ok) throw new Error(result.error || "Non è stato possibile aggiornare il consenso.");
+      setAiConsentNotice(result.message || "Stato del consenso aggiornato.");
+      setAiConsentAccepted(false);
+      await loadAiStatus();
+    } catch (caught) {
+      setAiConsentNotice(caught instanceof Error ? caught.message : "Operazione non riuscita.");
+    } finally {
+      setAiConsentBusy(false);
+    }
+  }
 
   const loadWorkspaces = useCallback(async () => {
     setListLoading(true);
@@ -1271,6 +1323,102 @@ export default function StudioClient() {
               </div>
             )}
           </div>
+
+          {(!aiReady && aiConsent && !aiStatusLoading) || aiConsent?.consent_status === "granted" ? (
+            <section
+              className="studio-ai-consent-panel"
+              aria-live="polite"
+              style={{
+                margin: "0 0 16px",
+                padding: "16px 18px",
+                border: "1px solid var(--border)",
+                borderRadius: 14,
+                background: "var(--panel, rgba(255,255,255,0.65))",
+                color: "var(--ink)",
+              }}
+            >
+              {aiConsent?.consent_status === "granted" ? (
+                <>
+                  <strong>Consenso per l'assistente AI registrato</strong>
+                  <p style={{ margin: "7px 0 10px", color: "var(--muted)", lineHeight: 1.6 }}>
+                    {aiConfigured
+                      ? "Il consenso è valido e l'assistente è attivo. Puoi revocare il consenso in qualsiasi momento."
+                      : "Il consenso è stato registrato, ma l'assistente resta disattivato finché il gestore non completa l'attivazione del servizio."}
+                  </p>
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={aiConsentBusy}
+                    onClick={() => void submitAiConsent("withdraw")}
+                  >
+                    {aiConsentBusy ? "Aggiornamento…" : "Revoca consenso AI"}
+                  </button>
+                </>
+              ) : aiConsent?.eligibility === "age_14_plus" && aiConsent.consent_status === "not_granted" ? (
+                <>
+                  <strong>Attiva il consenso facoltativo per l'assistente AI</strong>
+                  <p style={{ margin: "7px 0 10px", color: "var(--muted)", lineHeight: 1.6 }}>
+                    Per rispondere, il servizio trasmette a Groq la tua domanda, fino a 6 brevi estratti pertinenti
+                    dei documenti e fino a 4 messaggi precedenti. Groq opera con infrastruttura negli Stati Uniti.
+                    I file originali completi non vengono inviati nella richiesta AI. Leggi la{" "}
+                    <Link href="/privacy" target="_blank">informativa privacy</Link> prima di decidere.
+                    Il consenso è facoltativo e puoi revocarlo in qualsiasi momento.
+                  </p>
+                  <label style={{ display: "flex", alignItems: "flex-start", gap: 9, lineHeight: 1.55, marginBottom: 12 }}>
+                    <input
+                      type="checkbox"
+                      checked={aiConsentAccepted}
+                      onChange={(event) => setAiConsentAccepted(event.target.checked)}
+                      style={{ width: 17, minWidth: 17, marginTop: 3, accentColor: "var(--accent)" }}
+                    />
+                    <span>Ho letto l'informativa e acconsento al trattamento descritto per utilizzare l'assistente AI Studio.</span>
+                  </label>
+                  <button
+                    type="button"
+                    className="button button-primary"
+                    disabled={aiConsentBusy || !aiConsentAccepted}
+                    onClick={() => void submitAiConsent("grant")}
+                  >
+                    {aiConsentBusy ? "Registrazione…" : "Acconsento e attivo il consenso AI"}
+                  </button>
+                </>
+              ) : aiConsent?.eligibility === "parental_consent" && aiConsent.consent_status === "parent_needed" ? (
+                <>
+                  <strong>È necessaria l'autorizzazione del genitore o tutore</strong>
+                  <p style={{ margin: "7px 0 10px", color: "var(--muted)", lineHeight: 1.6 }}>
+                    Per questo account il consenso deve essere espresso dal genitore o tutore già verificato
+                    durante la registrazione. Invieremo una richiesta specifica all'indirizzo email già registrato.
+                    L'assistente rimarrà disattivato fino alla sua decisione.
+                  </p>
+                  <button
+                    type="button"
+                    className="button button-primary"
+                    disabled={aiConsentBusy}
+                    onClick={() => void submitAiConsent("request_parent")}
+                  >
+                    {aiConsentBusy ? "Invio della richiesta…" : "Invia richiesta al genitore o tutore"}
+                  </button>
+                </>
+              ) : aiConsent?.eligibility === "parental_consent" && aiConsent.consent_status === "parent_pending" ? (
+                <>
+                  <strong>In attesa dell'autorizzazione genitoriale</strong>
+                  <p style={{ margin: "7px 0 0", color: "var(--muted)", lineHeight: 1.6 }}>
+                    Abbiamo inviato al genitore o tutore una richiesta separata. L'assistente AI non è utilizzabile
+                    finché non viene registrata la sua autorizzazione.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <strong>Verifica del percorso di registrazione necessaria</strong>
+                  <p style={{ margin: "7px 0 0", color: "var(--muted)", lineHeight: 1.6 }}>
+                    Non riusciamo a verificare il percorso di registrazione del tuo account. Per proteggere i minori,
+                    il consenso AI non può essere raccolto automaticamente. Contatta il supporto di Notebook Scuola.
+                  </p>
+                </>
+              )}
+              {aiConsentNotice && <p role="status" style={{ margin: "10px 0 0", lineHeight: 1.5 }}>{aiConsentNotice}</p>}
+            </section>
+          ) : null}
 
           <form className="studio-composer" onSubmit={(event) => void sendStudyMessage(event)}>
             <div className="studio-composer-field">
