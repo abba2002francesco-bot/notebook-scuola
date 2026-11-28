@@ -1,0 +1,270 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSupabaseUserIdFromRequest } from "@/lib/notebooklm-google";
+import { createSupabaseAdmin } from "@/lib/supabase-admin";
+import {
+  createOpaqueToken,
+  escapeHtml,
+  getPublicSiteUrl,
+  hashToken,
+  sendTransactionalEmail,
+} from "@/lib/registration";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const CONSENT_VERSION = "2026-11-28-groq-studio-v1";
+const GUARDIAN_LINK_TTL_HOURS = 48;
+
+type RegistrationContext = {
+  eligibility: "age_14_plus" | "parental_consent" | "unverified";
+  parentalRequestId: string | null;
+  guardianEmail: string | null;
+  guardianName: string | null;
+  guardianRelationship: string | null;
+};
+
+function errorJson(message: string, status: number) {
+  return NextResponse.json({ error: message }, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+async function getAccountContext(admin: ReturnType<typeof createSupabaseAdmin>, userId: string): Promise<RegistrationContext> {
+  const { data: ticket, error } = await admin
+    .from("registration_authorizations")
+    .select("authorization_type,parental_consent_request_id")
+    .eq("consumed_by_auth_user_id", userId)
+    .not("consumed_at", "is", null)
+    .is("revoked_at", null)
+    .order("consumed_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw new Error("REGISTRATION_CONTEXT_LOOKUP_FAILED");
+  if (!ticket) {
+    return { eligibility: "unverified", parentalRequestId: null, guardianEmail: null, guardianName: null, guardianRelationship: null };
+  }
+
+  if (ticket.authorization_type === "age_14_plus") {
+    return { eligibility: "age_14_plus", parentalRequestId: null, guardianEmail: null, guardianName: null, guardianRelationship: null };
+  }
+
+  if (ticket.authorization_type !== "parental_consent" || !ticket.parental_consent_request_id) {
+    return { eligibility: "unverified", parentalRequestId: null, guardianEmail: null, guardianName: null, guardianRelationship: null };
+  }
+
+  const { data: parentRequest, error: parentError } = await admin
+    .from("parental_consent_requests")
+    .select("id,guardian_email,guardian_name,guardian_relationship,status,approved_at,guardian_declaration_accepted,auth_user_id")
+    .eq("id", ticket.parental_consent_request_id)
+    .eq("auth_user_id", userId)
+    .maybeSingle();
+
+  if (parentError) throw new Error("PARENTAL_CONTEXT_LOOKUP_FAILED");
+  if (
+    !parentRequest ||
+    parentRequest.guardian_declaration_accepted !== true ||
+    !parentRequest.approved_at ||
+    !["approved", "invite_sent", "invite_failed"].includes(parentRequest.status)
+  ) {
+    return { eligibility: "unverified", parentalRequestId: null, guardianEmail: null, guardianName: null, guardianRelationship: null };
+  }
+
+  return {
+    eligibility: "parental_consent",
+    parentalRequestId: parentRequest.id,
+    guardianEmail: parentRequest.guardian_email,
+    guardianName: parentRequest.guardian_name,
+    guardianRelationship: parentRequest.guardian_relationship,
+  };
+}
+
+async function getEvents(admin: ReturnType<typeof createSupabaseAdmin>, userId: string) {
+  const { data, error } = await admin
+    .from("study_ai_consent_events")
+    .select("consent_request_id,consent_version,event_type,actor_type,created_at,token_expires_at")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) throw new Error("AI_CONSENT_EVENTS_LOOKUP_FAILED");
+  return data ?? [];
+}
+
+function activeGrant(
+  events: Awaited<ReturnType<typeof getEvents>>,
+  eligibility: RegistrationContext["eligibility"],
+  parentalRequestId: string | null,
+) {
+  const expectedActor = eligibility === "parental_consent" ? "parent_guardian" : "account_holder";
+  const grants = events.filter((event) =>
+    event.event_type === "consent_granted" &&
+    event.actor_type === expectedActor &&
+    (eligibility !== "parental_consent" || event.parental_consent_request_id === parentalRequestId)
+  );
+
+  return grants.find((grant) => !events.some((event) =>
+    event.event_type === "consent_withdrawn" &&
+    event.consent_request_id === grant.consent_request_id &&
+    Date.parse(event.created_at) >= Date.parse(grant.created_at)
+  )) ?? null;
+}
+
+function hasActiveGuardianInvitation(
+  events: Awaited<ReturnType<typeof getEvents>>,
+  parentalRequestId: string | null,
+) {
+  if (!parentalRequestId) return false;
+  const now = Date.now();
+  return events.some((invite) =>
+    invite.event_type === "guardian_invitation_sent" &&
+    invite.token_expires_at &&
+    Date.parse(invite.token_expires_at) > now &&
+    !events.some((response) =>
+      response.consent_request_id === invite.consent_request_id &&
+      ["consent_granted", "guardian_declined", "guardian_invitation_expired"].includes(response.event_type)
+    )
+  );
+}
+
+export async function POST(request: NextRequest) {
+  const userId = await getSupabaseUserIdFromRequest(request);
+  if (!userId) return errorJson("Accedi nuovamente a Notebook Scuola.", 401);
+
+  let body: { action?: unknown; accepted?: unknown };
+  try {
+    const parsed = await request.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return errorJson("Richiesta non valida.", 400);
+    body = parsed;
+  } catch {
+    return errorJson("Richiesta non valida.", 400);
+  }
+
+  const action = typeof body.action === "string" ? body.action : "";
+  const admin = createSupabaseAdmin();
+
+  try {
+    const context = await getAccountContext(admin, userId);
+    if (context.eligibility === "unverified") {
+      return errorJson("Non riusciamo a verificare il percorso di registrazione del tuo account. Per motivi di tutela dei minori, l'assistente AI non può essere attivato automaticamente: contatta il supporto.", 403);
+    }
+
+    const events = await getEvents(admin, userId);
+    const grant = activeGrant(events, context.eligibility, context.parentalRequestId);
+
+    if (action === "grant") {
+      if (context.eligibility !== "age_14_plus") {
+        return errorJson("Per questo account il consenso deve essere espresso dal genitore o tutore tramite il collegamento inviato alla sua email.", 403);
+      }
+      if (body.accepted !== true) return errorJson("Per proseguire devi selezionare la casella di consenso.", 400);
+      if (grant) return NextResponse.json({ status: "granted", message: "Il consenso AI risulta già registrato." }, { headers: { "Cache-Control": "no-store" } });
+
+      const requestId = crypto.randomUUID();
+      const { error } = await admin.from("study_ai_consent_events").insert({
+        consent_request_id: requestId,
+        user_id: userId,
+        consent_version: CONSENT_VERSION,
+        event_type: "consent_granted",
+        actor_type: "account_holder",
+        actor_user_id: userId,
+      });
+      if (error) {
+        console.error("[Studio AI consent] Could not store account-holder consent", error.code);
+        return errorJson("Non è stato possibile registrare il consenso. Riprova.", 503);
+      }
+      return NextResponse.json({ status: "granted", message: "Consenso registrato. L'assistente si attiverà solo quando il servizio sarà abilitato dal gestore." }, { headers: { "Cache-Control": "no-store" } });
+    }
+
+    if (action === "withdraw") {
+      if (!grant) return NextResponse.json({ status: "not_granted", message: "Non risulta un consenso AI attivo." }, { headers: { "Cache-Control": "no-store" } });
+      const { error } = await admin.from("study_ai_consent_events").insert({
+        consent_request_id: grant.consent_request_id,
+        user_id: userId,
+        consent_version: grant.consent_version || CONSENT_VERSION,
+        event_type: "consent_withdrawn",
+        actor_type: "account_holder",
+        actor_user_id: userId,
+      });
+      if (error) {
+        console.error("[Studio AI consent] Could not store withdrawal", error.code);
+        return errorJson("Non è stato possibile registrare la revoca. Riprova.", 503);
+      }
+      return NextResponse.json({ status: "withdrawn", message: "Consenso revocato. L'assistente AI non potrà più inviare richieste al provider per questo account." }, { headers: { "Cache-Control": "no-store" } });
+    }
+
+    if (action === "request_parent") {
+      if (context.eligibility !== "parental_consent" || !context.parentalRequestId || !context.guardianEmail) {
+        return errorJson("Non è disponibile una richiesta genitoriale verificata per questo account.", 403);
+      }
+      if (grant) return NextResponse.json({ status: "granted", message: "Il consenso del genitore risulta già registrato." }, { headers: { "Cache-Control": "no-store" } });
+      if (hasActiveGuardianInvitation(events, context.parentalRequestId)) {
+        return NextResponse.json({ status: "parent_pending", message: "La richiesta è già stata inviata al genitore o tutore. Controlla la sua casella email." }, { headers: { "Cache-Control": "no-store" } });
+      }
+
+      const token = createOpaqueToken();
+      const requestId = crypto.randomUUID();
+      const expiresAt = new Date(Date.now() + GUARDIAN_LINK_TTL_HOURS * 60 * 60 * 1000).toISOString();
+      const { error: saveError } = await admin.from("study_ai_consent_events").insert({
+        consent_request_id: requestId,
+        user_id: userId,
+        consent_version: CONSENT_VERSION,
+        event_type: "guardian_invitation_sent",
+        actor_type: "system",
+        parental_consent_request_id: context.parentalRequestId,
+        token_hash: hashToken(token),
+        token_expires_at: expiresAt,
+      });
+
+      if (saveError) {
+        console.error("[Studio AI consent] Could not save guardian invitation", saveError.code);
+        return errorJson("Non è stato possibile preparare la richiesta al genitore. Riprova.", 503);
+      }
+
+      const consentUrl = new URL("/studio/consenso-ai-genitore", getPublicSiteUrl());
+      consentUrl.searchParams.set("token", token);
+      const safeUrl = escapeHtml(consentUrl.toString());
+      const expiryLabel = new Date(expiresAt).toLocaleString("it-IT", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Rome" });
+
+      try {
+        await sendTransactionalEmail({
+          to: context.guardianEmail,
+          subject: "Autorizzazione specifica per l'assistente AI di Notebook Scuola",
+          idempotencyKey: "study-ai-parent-consent-" + requestId,
+          text: [
+            "Un account studente associato al tuo precedente consenso per Notebook Scuola richiede ora un'autorizzazione separata per l'assistente AI Studio.",
+            "La funzione può trasmettere a Groq, fornitore AI con infrastruttura negli Stati Uniti, la domanda dello studente, fino a 6 brevi estratti pertinenti dei documenti caricati e fino a 4 messaggi precedenti della conversazione. Non viene inviato il file originale completo tramite la richiesta AI.",
+            "Le fonti caricate, i testi estratti e la cronologia restano inoltre memorizzati nel database privato di Notebook Scuola fino alla loro cancellazione secondo l'informativa.",
+            "Leggi l'informativa privacy e decidi se autorizzare: " + consentUrl.toString(),
+            "Il collegamento scade il " + expiryLabel + ". Se non desideri autorizzare, puoi scegliere di rifiutare la richiesta.",
+          ].join("\n\n"),
+          html: `
+            <div style="font-family:Arial,sans-serif;line-height:1.6;color:#20242a;max-width:620px">
+              <h2>Richiesta di autorizzazione AI</h2>
+              <p>Un account studente associato al tuo precedente consenso per Notebook Scuola richiede ora un'autorizzazione <strong>separata</strong> per l'assistente AI Studio.</p>
+              <p>Quando lo studente utilizza l'assistente, a Groq, fornitore AI con infrastruttura negli Stati Uniti, possono essere trasmessi la domanda, fino a 6 brevi estratti pertinenti dei documenti caricati e fino a 4 messaggi precedenti della conversazione. Il file originale completo non viene inviato nella richiesta AI.</p>
+              <p>I documenti caricati, il testo estratto, gli appunti e la cronologia sono conservati nel database privato di Notebook Scuola. L'informativa descrive finalità, fornitori, trasferimenti e diritti.</p>
+              <p><a href="${safeUrl}" style="display:inline-block;padding:12px 18px;background:#1f2937;color:#fff;text-decoration:none;border-radius:8px">Leggi e decidi</a></p>
+              <p>Il collegamento scade il ${escapeHtml(expiryLabel)}. Puoi autorizzare oppure rifiutare la richiesta.</p>
+              <p style="font-size:12px;color:#666">Notebook Scuola · <a href="https://notebookscuola.it/privacy">Informativa privacy</a></p>
+            </div>
+          `,
+        });
+      } catch (emailError) {
+        await admin.from("study_ai_consent_events").insert({
+          consent_request_id: requestId,
+          user_id: userId,
+          consent_version: CONSENT_VERSION,
+          event_type: "guardian_invitation_expired",
+          actor_type: "system",
+          parental_consent_request_id: context.parentalRequestId,
+        });
+        console.error("[Studio AI consent] Guardian email failed", emailError instanceof Error ? emailError.message : "unknown");
+        return errorJson("La richiesta non è stata inviata. Verifica il servizio email e riprova.", 503);
+      }
+
+      return NextResponse.json({ status: "parent_pending", message: "Richiesta inviata all'indirizzo email del genitore o tutore già verificato durante la registrazione." }, { headers: { "Cache-Control": "no-store" } });
+    }
+
+    return errorJson("Azione non riconosciuta.", 400);
+  } catch (error) {
+    console.error("[Studio AI consent] Request failed", error instanceof Error ? error.message : "unknown");
+    return errorJson("Non è stato possibile gestire il consenso AI. Riprova più tardi.", 503);
+  }
+}
