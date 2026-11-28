@@ -13,7 +13,7 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const CONSENT_VERSION = "2026-11-28-anthropic-studio-v1";
+const CONSENT_VERSION = "2026-11-28-anthropic-studio-v2";
 const GUARDIAN_LINK_TTL_HOURS = 48;
 
 type RegistrationContext = {
