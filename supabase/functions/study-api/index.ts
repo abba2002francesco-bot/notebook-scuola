@@ -1357,6 +1357,28 @@ async function recordStudySafetyEvent(
   return true;
 }
 
+async function saveStudyAiUsage(
+  userId: string,
+  workspaceId: string | null,
+  usageItems: AnthropicUsage[],
+) {
+  const inputTokens = usageItems.reduce((sum, item) => sum + Math.max(0, Math.trunc(item.input_tokens ?? 0)), 0);
+  const outputTokens = usageItems.reduce((sum, item) => sum + Math.max(0, Math.trunc(item.output_tokens ?? 0)), 0);
+  const estimatedCostUsd = (inputTokens * 0.10 + outputTokens * 0.50) / 1_000_000;
+  const { error } = await studyAdmin.from("study_usage_events").insert({
+    request_id: crypto.randomUUID(),
+    user_id: userId,
+    workspace_id: workspaceId,
+    provider: "anthropic",
+    model_id: "claude-haiku-5-5",
+    feature: "chat",
+    input_tokens: inputTokens,
+    output_tokens: outputTokens,
+    estimated_cost_usd: estimatedCostUsd,
+  });
+  if (error) console.error("[study-api] safety/AI usage persistence failed", error.code ?? "unknown");
+}
+
 async function reportStudyMessage(request: Request, userId: string) {
   let body: Record<string, unknown>;
   try {
@@ -1482,6 +1504,26 @@ async function createStudyChatResponse(request: Request, userId: string) {
     return json({ error: "Hai raggiunto il limite beta di 5 richieste AI nelle ultime 24 ore." }, 429);
   }
 
+  let inputSafety: { decision: SafetyDecision; usage: AnthropicUsage };
+  try {
+    inputSafety = await classifyStudyContent(config, "student_request", question);
+  } catch (error) {
+    await recordStudySafetyEvent(userId, workspaceId as string, "moderation_failed", "input_moderation_unavailable");
+    console.error("[study-api] input moderation unavailable", error instanceof Error ? error.message : "unknown");
+    return json({ error: "Il controllo di sicurezza non è momentaneamente disponibile. Nessun messaggio è stato inviato al tutor AI. Riprova più tardi." }, 503);
+  }
+
+  if (inputSafety.decision === "BLOCK") {
+    await recordStudySafetyEvent(userId, workspaceId as string, "input_blocked", "unsafe_request");
+    await saveStudyAiUsage(userId, workspaceId as string, [inputSafety.usage]);
+    return json({ error: "Non posso aiutare con istruzioni che potrebbero causare danni. Posso però aiutarti a studiare l'argomento in modo informativo e sicuro.", code: "SAFETY_BLOCKED" }, 422);
+  }
+  if (inputSafety.decision === "SUPPORT") {
+    await recordStudySafetyEvent(userId, workspaceId as string, "urgent_support", "possible_immediate_risk");
+    await saveStudyAiUsage(userId, workspaceId as string, [inputSafety.usage]);
+    return json({ error: "Mi dispiace che tu stia affrontando questa situazione. Non gestisco emergenze: parlane subito con una persona adulta di fiducia. Se tu o un'altra persona siete in pericolo immediato, chiama il 112 o chiedi a qualcuno vicino di farlo.", code: "SAFETY_SUPPORT" }, 422);
+  }
+
   const { data: retrieved, error: retrievalError } = await studyAdmin.rpc(
     "search_study_source_chunks",
     {
@@ -1591,7 +1633,39 @@ async function createStudyChatResponse(request: Request, userId: string) {
     .join("\n")
     .trim();
   if (!rawAnswer) {
+    await saveStudyAiUsage(userId, workspaceId as string, [inputSafety.usage, providerPayload?.usage ?? {}]);
     return json({ error: "Il modello non ha restituito una risposta testuale valida." }, 502);
+  }
+
+  let outputSafety: { decision: SafetyDecision; usage: AnthropicUsage };
+  try {
+    outputSafety = await classifyStudyContent(config, "assistant_response", rawAnswer);
+  } catch (error) {
+    await recordStudySafetyEvent(userId, workspaceId as string, "moderation_failed", "output_moderation_unavailable");
+    await saveStudyAiUsage(userId, workspaceId as string, [inputSafety.usage, providerPayload?.usage ?? {}]);
+    console.error("[study-api] output moderation unavailable", error instanceof Error ? error.message : "unknown");
+    return json({ error: "La verifica di sicurezza della risposta non è momentaneamente disponibile. La risposta non è stata salvata. Riprova più tardi." }, 503);
+  }
+
+  if (outputSafety.decision !== "ALLOW") {
+    const urgent = outputSafety.decision === "SUPPORT";
+    await recordStudySafetyEvent(
+      userId,
+      workspaceId as string,
+      urgent ? "urgent_support" : "output_blocked",
+      urgent ? "assistant_response_safety_review" : "unsafe_assistant_response",
+    );
+    await saveStudyAiUsage(userId, workspaceId as string, [
+      inputSafety.usage,
+      providerPayload?.usage ?? {},
+      outputSafety.usage,
+    ]);
+    return json({
+      error: urgent
+        ? "La risposta automatica è stata fermata per precauzione. Se tu o un'altra persona siete in pericolo immediato, chiama il 112 e chiedi aiuto a una persona adulta di fiducia."
+        : "La risposta è stata bloccata dal controllo di sicurezza e non è stata salvata. Riformula la domanda concentrandoti sull'aspetto didattico.",
+      code: urgent ? "SAFETY_SUPPORT" : "SAFETY_BLOCKED",
+    }, 422);
   }
 
   const validRefs = new Set(citations.map((citation) => citation.ref));
@@ -1601,6 +1675,11 @@ async function createStudyChatResponse(request: Request, userId: string) {
   answer = answer.replace(/[ \t]{2,}/g, " ").trim();
   if (acceptedRefs.length === 0) {
     console.error("[study-api] model response lacked valid source citations");
+    await saveStudyAiUsage(userId, workspaceId as string, [
+      inputSafety.usage,
+      providerPayload?.usage ?? {},
+      outputSafety.usage,
+    ]);
     return json({
       error: "La risposta generata non contiene riferimenti verificabili alle fonti. Riprova formulando la domanda in modo più preciso.",
       code: "CITATION_VALIDATION_FAILED",
@@ -1643,11 +1722,7 @@ async function createStudyChatResponse(request: Request, userId: string) {
   const title = conversation.title === "Nuova conversazione"
     ? question.replace(/\s+/g, " ").slice(0, 150)
     : conversation.title;
-  const inputTokens = Math.max(0, Math.trunc(usageInfo.input_tokens ?? 0));
-  const outputTokens = Math.max(0, Math.trunc(usageInfo.output_tokens ?? 0));
-  // Claude Haiku 5.5 standard API price for prompts <= 100k tokens: $0.10/M input, $0.50/M output.
-  const estimatedCostUsd = (inputTokens * 0.10 + outputTokens * 0.50) / 1_000_000;
-  const [conversationUpdate, workspaceUpdate, usageInsert] = await Promise.all([
+  const [conversationUpdate, workspaceUpdate] = await Promise.all([
     studyAdmin.from("study_conversations")
       .update({ title, updated_at: now })
       .eq("id", conversationId)
@@ -1657,23 +1732,16 @@ async function createStudyChatResponse(request: Request, userId: string) {
       .update({ updated_at: now })
       .eq("id", workspaceId)
       .eq("user_id", userId),
-    studyAdmin.from("study_usage_events").insert({
-      request_id: requestId,
-      user_id: userId,
-      workspace_id: workspaceId,
-      provider: "anthropic",
-      model_id: config.model,
-      feature: "chat",
-      input_tokens: inputTokens,
-      output_tokens: outputTokens,
-      estimated_cost_usd: estimatedCostUsd,
-    }),
   ]);
-  if (conversationUpdate.error || workspaceUpdate.error || usageInsert.error) {
+  await saveStudyAiUsage(userId, workspaceId as string, [
+    inputSafety.usage,
+    providerPayload?.usage ?? {},
+    outputSafety.usage,
+  ]);
+  if (conversationUpdate.error || workspaceUpdate.error) {
     console.error("[study-api] chat metadata persistence failed", {
       conversation: conversationUpdate.error?.code ?? null,
       workspace: workspaceUpdate.error?.code ?? null,
-      usage: usageInsert.error?.code ?? null,
     });
   }
 
@@ -1717,6 +1785,7 @@ Deno.serve(async (request: Request) => {
   if (route === "bookmarks" && request.method === "GET") return await listBookmarkedMessages(request, user.id);
   if (route === "chat/status" && request.method === "GET") return await getStudyAiStatus(request, user.id);
   if (route === "chat" && request.method === "POST") return await createStudyChatResponse(request, user.id);
+  if (route === "safety/report" && request.method === "POST") return await reportStudyMessage(request, user.id);
   if (route === "notes" && request.method === "GET") return await listNotes(request, user.id);
   if (route === "notes" && request.method === "POST") return await saveNote(request, user.id);
   if (route === "notes" && request.method === "DELETE") return await deleteNote(request, user.id);
