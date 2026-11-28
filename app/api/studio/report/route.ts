@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseUserIdFromRequest } from "@/lib/notebooklm-google";
 import { STUDY_SUPABASE_URL, STUDY_SUPABASE_PUBLISHABLE_KEY } from "@/lib/study-api";
+import { escapeHtml, sendTransactionalEmail } from "@/lib/registration";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,6 +33,34 @@ export async function POST(request: NextRequest) {
       signal: AbortSignal.timeout(12_000),
     });
     const result = await response.json().catch(() => ({ error: "Risposta non valida dal servizio di segnalazione." }));
+    const messageId = typeof body.message_id === "string" && /^[0-9a-f-]{36}$/i.test(body.message_id)
+      ? body.message_id
+      : "";
+    if (process.env.VERCEL_ENV === "production" && response.ok && result?.reported === true && messageId) {
+      try {
+        const reportedAt = new Date().toISOString();
+        await sendTransactionalEmail({
+          to: "abbafre08@gmail.com",
+          subject: "Nuova segnalazione di una risposta AI - Notebook Scuola",
+          text: [
+            "È stata registrata una segnalazione di una risposta AI in Notebook Scuola Studio.",
+            "Account ID: " + userId,
+            "Messaggio ID: " + messageId,
+            "Data UTC: " + reportedAt,
+            "Il testo della domanda e della risposta non è incluso in questa email.",
+            "Consulta il registro study_safety_events nel progetto Supabase AI-Prod.",
+          ].join("\\n"),
+          html: [
+            "<p>È stata registrata una segnalazione di una risposta AI in Notebook Scuola Studio.</p>",
+            "<p>Account ID: <code>" + escapeHtml(userId) + "</code><br/>Messaggio ID: <code>" + escapeHtml(messageId) + "</code><br/>Data UTC: " + escapeHtml(reportedAt) + "</p>",
+            "<p>Il testo della domanda e della risposta non è incluso in questa email. Consulta il registro <code>study_safety_events</code> nel progetto Supabase AI-Prod.</p>",
+          ].join(""),
+          idempotencyKey: "study-ai-report-" + messageId,
+        });
+      } catch {
+        console.error("[Studio report] Support notification could not be sent.");
+      }
+    }
     return NextResponse.json(result, {
       status: response.status,
       headers: { "Cache-Control": "no-store" },
