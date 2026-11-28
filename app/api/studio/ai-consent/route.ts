@@ -224,7 +224,7 @@ export async function POST(request: NextRequest) {
       }
 
       const consentUrl = new URL("/studio/consenso-ai-genitore", getPublicSiteUrl());
-      consentUrl.searchParams.set("token", token);
+      consentUrl.hash = new URLSearchParams({ token }).toString();
       const safeUrl = escapeHtml(consentUrl.toString());
       const expiryLabel = new Date(expiresAt).toLocaleString("it-IT", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Rome" });
 
