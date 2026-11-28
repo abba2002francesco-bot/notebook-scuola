@@ -5,7 +5,7 @@ import { hashToken } from "@/lib/registration";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const CONSENT_VERSION = "2026-11-28-anthropic-studio-v1";
+const CONSENT_VERSION = "2026-11-28-anthropic-studio-v2";
 
 const RELATIONSHIPS = new Set(["genitore", "tutore", "affidatario"]);
 
