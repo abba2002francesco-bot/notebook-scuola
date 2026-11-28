@@ -13,7 +13,7 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const CONSENT_VERSION = "2026-11-28-groq-studio-v1";
+const CONSENT_VERSION = "2026-11-28-anthropic-studio-v1";
 const GUARDIAN_LINK_TTL_HOURS = 48;
 
 type RegistrationContext = {
@@ -163,6 +163,7 @@ function activeGrant(
   const expectedActor = eligibility === "parental_consent" ? "parent_guardian" : "account_holder";
   const grants = events.filter((event) =>
     event.event_type === "consent_granted" &&
+    event.consent_version === CONSENT_VERSION &&
     event.actor_type === expectedActor &&
     (eligibility !== "parental_consent" || event.parental_consent_request_id === parentalRequestId)
   );
@@ -182,6 +183,7 @@ function hasActiveGuardianInvitation(
   const now = Date.now();
   return events.some((invite) =>
     invite.event_type === "guardian_invitation_sent" &&
+    invite.consent_version === CONSENT_VERSION &&
     invite.token_expires_at &&
     Date.parse(invite.token_expires_at) > now &&
     !events.some((response) =>
@@ -340,7 +342,7 @@ export async function POST(request: NextRequest) {
           idempotencyKey: "study-ai-parent-consent-" + requestId,
           text: [
             "Un account studente associato al tuo precedente consenso per Notebook Scuola richiede ora un'autorizzazione separata per l'assistente AI Studio.",
-            "La funzione può trasmettere a Groq, fornitore AI con infrastruttura negli Stati Uniti, la domanda dello studente, fino a 6 brevi estratti pertinenti dei documenti caricati e fino a 4 messaggi precedenti della conversazione. Non viene inviato il file originale completo tramite la richiesta AI.",
+            "La funzione usa Anthropic tramite Claude API. La domanda viene sottoposta a un controllo automatico di sicurezza prima della generazione e la bozza della risposta viene controllata prima di essere mostrata. Possono essere trasmessi ad Anthropic la domanda, fino a 6 brevi estratti pertinenti dei documenti caricati, i nomi dei file e i riferimenti alle pagine, e fino a 4 messaggi precedenti. Non viene inviato il file originale completo.",
             "Le fonti caricate, i testi estratti e la cronologia restano inoltre memorizzati nel database privato di Notebook Scuola fino alla loro cancellazione secondo l'informativa.",
             "Leggi l'informativa privacy e decidi se autorizzare: " + consentUrl.toString(),
             "Il collegamento scade il " + expiryLabel + ". Se non desideri autorizzare, puoi scegliere di rifiutare la richiesta.",
@@ -349,7 +351,8 @@ export async function POST(request: NextRequest) {
             <div style="font-family:Arial,sans-serif;line-height:1.6;color:#20242a;max-width:620px">
               <h2>Richiesta di autorizzazione AI</h2>
               <p>Un account studente associato al tuo precedente consenso per Notebook Scuola richiede ora un'autorizzazione <strong>separata</strong> per l'assistente AI Studio.</p>
-              <p>Quando lo studente utilizza l'assistente, a Groq, fornitore AI con infrastruttura negli Stati Uniti, possono essere trasmessi la domanda, fino a 6 brevi estratti pertinenti dei documenti caricati e fino a 4 messaggi precedenti della conversazione. Il file originale completo non viene inviato nella richiesta AI.</p>
+              <p>Il servizio usa Anthropic tramite Claude API. La domanda viene sottoposta a un controllo automatico di sicurezza e anche la bozza della risposta viene controllata prima di essere mostrata. Possono essere trasmessi ad Anthropic la domanda, fino a 6 brevi estratti pertinenti dei documenti caricati, i nomi dei file, i riferimenti alle pagine e fino a 4 messaggi precedenti. Il file originale completo non viene inviato.</p>
+              <p>Il routing geografico predefinito è globale e i dati vengono archiviati negli Stati Uniti; non è garantito un trattamento esclusivamente europeo. La policy standard dell'API prevede la cancellazione di input e output entro 30 giorni, salvo eccezioni contrattuali, legali o di applicazione delle policy. Notebook Scuola non dispone di un accordo Zero Data Retention (ZDR).</p>
               <p>I documenti caricati, il testo estratto, gli appunti e la cronologia sono conservati nel database privato di Notebook Scuola. L'informativa descrive finalità, fornitori, trasferimenti e diritti.</p>
               <p><a href="${safeUrl}" style="display:inline-block;padding:12px 18px;background:#1f2937;color:#fff;text-decoration:none;border-radius:8px">Leggi e decidi</a></p>
               <p>Il collegamento scade il ${escapeHtml(expiryLabel)}. Puoi autorizzare oppure rifiutare la richiesta.</p>
