@@ -9,3 +9,5 @@ export const STUDY_API_NOTES_URL = `${STUDY_SUPABASE_URL}/functions/v1/study-api
 export const STUDY_API_CONVERSATIONS_URL = `${STUDY_SUPABASE_URL}/functions/v1/study-api/conversations`;
 export const STUDY_API_MESSAGES_URL = `${STUDY_SUPABASE_URL}/functions/v1/study-api/messages`;
 export const STUDY_API_BOOKMARKS_URL = `${STUDY_SUPABASE_URL}/functions/v1/study-api/bookmarks`;
+
+export const STUDY_API_CHAT_URL = `${STUDY_SUPABASE_URL}/functions/v1/study-api/chat`;

@@ -1986,16 +1986,20 @@ button { cursor: pointer; }
   min-width: 0;
   min-height: 30px;
   max-height: 90px;
-  resize: none;
+  resize: vertical;
   border: 0;
   outline: 0;
   background: transparent;
-  color: #85899a;
+  color: #292b39;
   font: inherit;
   font-size: 12px;
 }
 .studio-composer-field textarea::placeholder {
   color: #a2a5b1;
+}
+.studio-composer-field textarea:disabled {
+  color: #85899a;
+  cursor: not-allowed;
 }
 .studio-composer-field button {
   display: grid;
@@ -2005,8 +2009,31 @@ button { cursor: pointer; }
   place-items: center;
   border: 0;
   border-radius: 10px;
+  background: #4b49a7;
+  color: #fff;
+  cursor: pointer;
+}
+.studio-composer-field button:disabled {
   background: #e9e9ef;
   color: #a4a6b1;
+  cursor: not-allowed;
+}
+.studio-message-citations > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+.studio-message-citations strong {
+  color: #62657a;
+  font-size: 10px;
+  font-weight: 650;
+}
+.studio-message-citations small {
+  color: #777b91;
+  font-size: 10px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 .studio-composer p {
   margin: 8px 0 0;

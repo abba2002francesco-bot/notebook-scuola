@@ -81,13 +81,22 @@ type StudyConversation = {
   updated_at: string;
 };
 
+type StudyCitation = {
+  ref: string;
+  source_id: string;
+  chunk_id: string;
+  filename: string;
+  page_start: number | null;
+  page_end: number | null;
+};
+
 type StudyMessage = {
   id: string;
   conversation_id: string;
   workspace_id: string;
   role: "user" | "assistant";
   content: string;
-  citations: unknown[];
+  citations: StudyCitation[];
   model_id: string | null;
   is_bookmarked: boolean;
   bookmarked_at: string | null;
@@ -99,7 +108,7 @@ type StudyBookmark = {
   conversation_id: string;
   workspace_id: string;
   content: string;
-  citations: unknown[];
+  citations: StudyCitation[];
   created_at: string;
   bookmarked_at: string | null;
   conversation_title: string;
@@ -161,6 +170,10 @@ export default function StudioClient() {
   const [bookmarks, setBookmarks] = useState<StudyBookmark[]>([]);
   const [bookmarksLoading, setBookmarksLoading] = useState(false);
   const [bookmarkBusyId, setBookmarkBusyId] = useState<string | null>(null);
+  const [aiReady, setAiReady] = useState(false);
+  const [aiStatusLoading, setAiStatusLoading] = useState(false);
+  const [chatDraft, setChatDraft] = useState("");
+  const [chatSending, setChatSending] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const getAccessToken = useCallback(async () => {
@@ -171,6 +184,23 @@ export default function StudioClient() {
     }
     return data.session.access_token;
   }, []);
+
+  const loadAiStatus = useCallback(async () => {
+    setAiStatusLoading(true);
+    try {
+      const token = await getAccessToken();
+      const response = await fetch("/api/studio/chat", {
+        headers: { Authorization: "Bearer " + token },
+        cache: "no-store",
+      });
+      const result = await response.json().catch(() => ({})) as { ready?: boolean };
+      setAiReady(response.ok && result.ready === true);
+    } catch {
+      setAiReady(false);
+    } finally {
+      setAiStatusLoading(false);
+    }
+  }, [getAccessToken]);
 
   const loadWorkspaces = useCallback(async () => {
     setListLoading(true);
@@ -310,7 +340,8 @@ export default function StudioClient() {
       return;
     }
     void loadWorkspaces();
-  }, [loading, user, router, loadWorkspaces]);
+    void loadAiStatus();
+  }, [loading, user, router, loadWorkspaces, loadAiStatus]);
 
   useEffect(() => {
     if (!selectedWorkspaceId || !user || loading) {
@@ -705,6 +736,51 @@ export default function StudioClient() {
     }
   }
 
+  async function sendStudyMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const question = chatDraft.trim();
+    if (!question || !selectedWorkspaceId || !activeConversationId || !aiReady || chatSending) return;
+
+    setChatSending(true);
+    setError("");
+    setSuccess("");
+    try {
+      const token = await getAccessToken();
+      const response = await fetch("/api/studio/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token,
+        },
+        body: JSON.stringify({
+          workspace_id: selectedWorkspaceId,
+          conversation_id: activeConversationId,
+          content: question,
+          source_ids: selectedSourceIds,
+        }),
+      });
+      const result = await response.json().catch(() => ({})) as {
+        messages?: StudyMessage[];
+        conversation?: StudyConversation;
+        error?: string;
+      };
+      if (!response.ok || !Array.isArray(result.messages) || result.messages.length !== 2) {
+        throw new Error(result.error || "Non è stato possibile ottenere una risposta.");
+      }
+      setMessages((current) => [...current, ...result.messages!]);
+      if (result.conversation) {
+        setConversations((current) => current.map((item) =>
+          item.id === result.conversation!.id ? result.conversation! : item
+        ).sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at)));
+      }
+      setChatDraft("");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Invio del messaggio non riuscito.");
+    } finally {
+      setChatSending(false);
+    }
+  }
+
   function openBookmark(bookmark: StudyBookmark) {
     setActiveConversationId(bookmark.conversation_id);
     setMobilePanel(null);
@@ -1085,7 +1161,9 @@ export default function StudioClient() {
               <span className="studio-kicker">ASSISTENTE DI STUDIO</span>
               <h1>{activeConversation?.title || "Chat"}</h1>
             </div>
-            <span className="studio-coming-status"><span /> AI in attivazione</span>
+            <span className={"studio-coming-status" + (aiReady ? " is-ready" : "")}>
+              <span /> {aiStatusLoading ? "Verifica AI…" : aiReady ? "AI pronta" : "AI da configurare"}
+            </span>
           </div>
 
           <div className="studio-chat-controls">
@@ -1136,10 +1214,24 @@ export default function StudioClient() {
                       )}
                     </div>
                     <div className="studio-message-content">{message.content}</div>
-                    {message.citations.length > 0 && (
-                      <div className="studio-message-citations">
+                    {message.role === "assistant" && message.citations.length > 0 && (
+                      <div className="studio-message-citations" aria-label="Riferimenti alle fonti">
                         <BookOpen size={13} />
-                        {message.citations.length} riferimenti alle fonti
+                        <div>
+                          <strong>Fonti utilizzate</strong>
+                          {message.citations.map((citation) => {
+                            const pageLabel = citation.page_start === null
+                              ? "pagina non indicata"
+                              : citation.page_end && citation.page_end !== citation.page_start
+                              ? "pagine " + citation.page_start + "-" + citation.page_end
+                              : "pagina " + citation.page_start;
+                            return (
+                              <small key={citation.ref}>
+                                {citation.ref} · {citation.filename} · {pageLabel}
+                              </small>
+                            );
+                          })}
+                        </div>
                       </div>
                     )}
                   </article>
@@ -1165,7 +1257,9 @@ export default function StudioClient() {
                   <div>
                     <strong>{activeConversation ? "Conversazione salvata" : "Inizia creando una conversazione"}</strong>
                     <p>{activeConversation
-                      ? "La chat AI non è ancora attiva. Quando verrà collegato il modello, le risposte saranno archiviate qui e potrai salvarle nei segnalibri."
+                      ? aiReady
+                        ? "Fai una domanda sui documenti caricati. L'assistente cercherà i passaggi pertinenti e indicherà file e pagine usati."
+                        : "La cronologia è pronta, ma il provider AI non è ancora configurato. La chat resta disattivata finché non vengono impostate credenziali e protezioni dei dati."
                       : "Crea una nuova conversazione: resterà nella cronologia di questo notebook. Nessuna richiesta viene inviata a un modello AI in questa fase."}</p>
                   </div>
                 </div>
@@ -1178,13 +1272,45 @@ export default function StudioClient() {
             )}
           </div>
 
-          <div className="studio-composer">
+          <form className="studio-composer" onSubmit={(event) => void sendStudyMessage(event)}>
             <div className="studio-composer-field">
-              <textarea disabled rows={1} aria-label="Messaggio per l'assistente" placeholder="La chat AI sarà disponibile dopo l'attivazione del modello…" />
-              <button type="button" disabled aria-label="Invia messaggio"><Send size={17} /></button>
+              <textarea
+                value={chatDraft}
+                onChange={(event) => setChatDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    if (aiReady && activeConversation && chatDraft.trim() && !chatSending) {
+                      event.currentTarget.form?.requestSubmit();
+                    }
+                  }
+                }}
+                rows={2}
+                maxLength={5000}
+                aria-label="Messaggio per l'assistente"
+                placeholder={!activeConversation
+                  ? "Crea o seleziona una conversazione per iniziare…"
+                  : aiReady
+                  ? "Chiedi qualcosa sulle fonti di questo notebook…"
+                  : "L'assistente è in attesa della configurazione del provider…"}
+                disabled={!aiReady || !activeConversation || chatSending}
+              />
+              <button
+                type="submit"
+                disabled={!aiReady || !activeConversation || !chatDraft.trim() || chatSending}
+                aria-label="Invia messaggio"
+              >
+                {chatSending ? <LoaderCircle size={17} /> : <Send size={17} />}
+              </button>
             </div>
-            <p>Chat e cronologia predisposte · Risposte AI non ancora attive · Nessun costo di generazione</p>
-          </div>
+            <p>
+              {chatSending
+                ? "Sto cercando nei documenti e preparando una risposta con citazioni…"
+                : aiReady
+                ? "Risposte basate sulle fonti del notebook · Citazioni per documento e pagina · Limiti beta gratuiti"
+                : "Provider non configurato · Nessuna domanda o fonte viene inviata a un modello AI"}
+            </p>
+          </form>
         </section>
 
         <aside className={"studio-side-panel studio-tools-panel" + (mobilePanel === "tools" ? " is-open" : "")} aria-label="Pannello strumenti Studio">
