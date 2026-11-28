@@ -1174,9 +1174,11 @@ function getStudyAiConfiguration() {
   const apiKey = Deno.env.get("STUDY_AI_API_KEY") ?? "";
   const enabled = Deno.env.get("STUDY_AI_ENABLED") === "true";
   const zdrConfirmed = Deno.env.get("STUDY_AI_ZDR_CONFIRMED") === "true";
+  const dataProcessingApproved = Deno.env.get("STUDY_AI_DATA_PROCESSING_APPROVED") === "true";
   const configuredModel = Deno.env.get("STUDY_AI_MODEL_ID") ?? "openai/gpt-oss-120b";
   const model = AI_MODEL_ALLOWLIST.has(configuredModel) ? configuredModel : "openai/gpt-oss-120b";
-  const ready = provider === "groq" && apiKey.length >= 20 && enabled && zdrConfirmed;
+  const ready = provider === "groq" && apiKey.length >= 20 && enabled &&
+    zdrConfirmed && dataProcessingApproved;
   return { provider, apiKey, model, ready };
 }
 
