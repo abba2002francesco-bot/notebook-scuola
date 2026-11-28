@@ -1395,6 +1395,7 @@ async function classifyStudyContent(
     },
     body: JSON.stringify({
       model: config.model,
+      inference_geo: "us",
       system,
       messages: [{
         role: "user",
@@ -1688,6 +1689,7 @@ async function createStudyChatResponse(request: Request, userId: string) {
       },
       body: JSON.stringify({
         model: config.model,
+        inference_geo: "us",
         system: systemPrompt,
         messages: [
           ...history,
