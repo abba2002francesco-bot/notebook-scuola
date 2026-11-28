@@ -1396,6 +1396,7 @@ async function classifyStudyContent(
     body: JSON.stringify({
       model: config.model,
       inference_geo: "us",
+      thinking: { type: "disabled" },
       system,
       messages: [{
         role: "user",
