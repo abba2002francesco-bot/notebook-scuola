@@ -241,6 +241,10 @@ export default function StudioClient() {
       setAiConsentNotice("Questa è una Preview di collaudo: non vengono registrati consensi, inviate email o modificate autorizzazioni reali.");
       return;
     }
+    if (previewTestMode && action !== "grant" && action !== "withdraw") {
+      setAiConsentNotice("Nella Preview è disponibile soltanto il consenso di prova per account con percorso 14+ verificato. Non vengono inviate richieste ai genitori.");
+      return;
+    }
     if (action === "grant" && !aiConsentAccepted) {
       setAiConsentNotice("Per proseguire devi leggere l'informativa e selezionare la casella di consenso.");
       return;
@@ -1458,6 +1462,13 @@ export default function StudioClient() {
                     {aiConsentBusy ? "Registrazione…" : "Acconsento e attivo il consenso AI"}
                   </button>
                 </>
+              ) : aiConsent?.eligibility === "parental_consent" && previewTestMode ? (
+                <>
+                  <strong>Test chat non disponibile con percorso genitoriale nella Preview</strong>
+                  <p style={{ margin: "7px 0 0", color: "var(--muted)", lineHeight: 1.6 }}>
+                    Per questa prova non inviamo email e non registriamo autorizzazioni genitoriali. Il test locale è limitato agli account con percorso 14+ verificato; il normale percorso genitoriale resta previsto per il sito pubblico.
+                  </p>
+                </>
               ) : aiConsent?.eligibility === "parental_consent" && aiConsent.consent_status === "parent_needed" ? (
                 <>
                   <strong>È necessaria l'autorizzazione del genitore o tutore</strong>
@@ -1481,6 +1492,13 @@ export default function StudioClient() {
                   <p style={{ margin: "7px 0 0", color: "var(--muted)", lineHeight: 1.6 }}>
                     Abbiamo inviato al genitore o tutore una richiesta separata. L'assistente AI non è utilizzabile
                     finché non viene registrata la sua autorizzazione.
+                  </p>
+                </>
+              ) : aiConsent?.consent_status === "unverified" && aiConsent.can_attest_legacy === true && previewTestMode ? (
+                <>
+                  <strong>Account non verificato per il test AI</strong>
+                  <p style={{ margin: "7px 0 0", color: "var(--muted)", lineHeight: 1.6 }}>
+                    La Preview non registra dichiarazioni d'età legacy e non modifica il registro pubblico. Per provare Claude serve un account con percorso 14+ già verificato nel sistema di registrazione.
                   </p>
                 </>
               ) : aiConsent?.consent_status === "unverified" && aiConsent.can_attest_legacy === true ? (
