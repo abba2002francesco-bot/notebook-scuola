@@ -1626,12 +1626,14 @@ async function createStudyChatResponse(request: Request, userId: string) {
     },
   );
   if (retrievalError) {
+    await saveStudyAiUsage(userId, workspaceId as string, [inputSafety.usage]);
     console.error("[study-api] chat retrieval failed", retrievalError.code ?? "unknown");
     return json({ error: "La ricerca nelle fonti non è riuscita. Riprova tra poco." }, 503);
   }
 
   const chunks = (retrieved ?? []) as RetrievedStudyChunk[];
   if (chunks.length === 0) {
+    await saveStudyAiUsage(userId, workspaceId as string, [inputSafety.usage]);
     return json({
       error: sourceIds
         ? "Non ho trovato un passaggio pertinente nelle fonti selezionate. Seleziona altre fonti o prepara i segmenti dei documenti."
@@ -1650,6 +1652,7 @@ async function createStudyChatResponse(request: Request, userId: string) {
     .order("created_at", { ascending: false })
     .limit(4);
   if (historyError) {
+    await saveStudyAiUsage(userId, workspaceId as string, [inputSafety.usage]);
     console.error("[study-api] chat history failed", historyError.code ?? "unknown");
     return json({ error: "Non è stato possibile caricare il contesto della conversazione." }, 503);
   }
@@ -1695,6 +1698,7 @@ async function createStudyChatResponse(request: Request, userId: string) {
       signal: AbortSignal.timeout(45_000),
     });
   } catch (error) {
+    await saveStudyAiUsage(userId, workspaceId as string, [inputSafety.usage]);
     console.error("[study-api] AI provider request failed", {
       name: error instanceof Error ? error.name : "unknown",
     });
@@ -1709,6 +1713,7 @@ async function createStudyChatResponse(request: Request, userId: string) {
   } | null;
 
   if (!providerResponse.ok) {
+    await saveStudyAiUsage(userId, workspaceId as string, [inputSafety.usage, providerPayload?.usage ?? {}]);
     console.error("[study-api] AI provider rejected request", {
       status: providerResponse.status,
       code: providerPayload?.error?.code ?? providerPayload?.error?.type ?? "unknown",
