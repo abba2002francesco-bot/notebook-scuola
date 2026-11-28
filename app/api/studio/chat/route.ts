@@ -42,7 +42,10 @@ async function forward(request: NextRequest, method: "GET" | "POST") {
       cache: "no-store",
       signal: AbortSignal.timeout(method === "POST" ? 55_000 : 15_000),
     });
-    const result = await response.json().catch(() => ({ error: "Risposta non valida dal servizio Studio." }));
+    const upstreamResult = await response.json().catch(() => ({ error: "Risposta non valida dal servizio Studio." }));
+    const result = method === "GET" && upstreamResult && typeof upstreamResult === "object" && !Array.isArray(upstreamResult)
+      ? { ...upstreamResult, consent_mutations_enabled: process.env.VERCEL_ENV === "production" }
+      : upstreamResult;
     return NextResponse.json(result, { status: response.status, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("[Studio chat proxy] request failed", {
