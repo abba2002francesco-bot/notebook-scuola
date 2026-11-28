@@ -5,6 +5,8 @@ import { hashToken } from "@/lib/registration";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const CONSENT_VERSION = "2026-11-28-anthropic-studio-v1";
+
 const RELATIONSHIPS = new Set(["genitore", "tutore", "affidatario"]);
 
 function errorJson(message: string, status: number) {
@@ -60,7 +62,8 @@ export async function POST(request: NextRequest) {
       return errorJson("Non è stato possibile verificare il collegamento. Riprova.", 503);
     }
     if (!invitation || !invitation.parental_consent_request_id || !invitation.token_expires_at ||
-      new Date(invitation.token_expires_at).getTime() <= now.getTime()) {
+      new Date(invitation.token_expires_at).getTime() <= now.getTime() ||
+      invitation.consent_version !== CONSENT_VERSION) {
       return errorJson("Il collegamento non è valido o è scaduto. Richiedi un nuovo invito allo studente.", 410);
     }
 
