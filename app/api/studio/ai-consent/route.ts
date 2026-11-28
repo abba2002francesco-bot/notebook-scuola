@@ -80,7 +80,7 @@ async function getAccountContext(admin: ReturnType<typeof createSupabaseAdmin>, 
 async function getEvents(admin: ReturnType<typeof createSupabaseAdmin>, userId: string) {
   const { data, error } = await admin
     .from("study_ai_consent_events")
-    .select("consent_request_id,consent_version,event_type,actor_type,created_at,token_expires_at")
+    .select("consent_request_id,consent_version,event_type,actor_type,created_at,token_expires_at,parental_consent_request_id")
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(100);
