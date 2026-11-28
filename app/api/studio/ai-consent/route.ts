@@ -127,6 +127,9 @@ function hasActiveGuardianInvitation(
 export async function POST(request: NextRequest) {
   const userId = await getSupabaseUserIdFromRequest(request);
   if (!userId) return errorJson("Accedi nuovamente a Notebook Scuola.", 401);
+  if (process.env.VERCEL_ENV === "preview") {
+    return errorJson("Le registrazioni e le revoche dei consensi sono disabilitate nella Preview. Nessun consenso reale viene salvato in questo ambiente.", 409);
+  }
 
   let body: { action?: unknown; accepted?: unknown };
   try {
