@@ -190,6 +190,9 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === "request_parent") {
+      if (process.env.VERCEL_ENV === "preview") {
+        return errorJson("L'invio delle richieste genitoriali è disabilitato nella Preview protetta. Sarà attivato soltanto quando il flusso sarà pubblicato sul dominio pubblico.", 409);
+      }
       if (context.eligibility !== "parental_consent" || !context.parentalRequestId || !context.guardianEmail) {
         return errorJson("Non è disponibile una richiesta genitoriale verificata per questo account.", 403);
       }
