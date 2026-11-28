@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseUserIdFromRequest } from "@/lib/notebooklm-google";
+import { STUDY_API_CHAT_URL, STUDY_SUPABASE_PUBLISHABLE_KEY } from "@/lib/study-api";
 import { createSupabaseAdmin } from "@/lib/supabase-admin";
 import {
   createOpaqueToken,
@@ -193,6 +194,32 @@ function hasActiveGuardianInvitation(
 export async function POST(request: NextRequest) {
   const userId = await getSupabaseUserIdFromRequest(request);
   if (!userId) return errorJson("Accedi nuovamente a Notebook Scuola.", 401);
+
+  if (process.env.VERCEL_ENV === "preview") {
+    const authorization = request.headers.get("authorization") || "";
+    if (!STUDY_API_CHAT_URL || !STUDY_SUPABASE_PUBLISHABLE_KEY || !/^Bearer\\s+.+$/i.test(authorization)) {
+      return errorJson("Configurazione Preview non disponibile. Nessun consenso è stato registrato.", 503);
+    }
+    try {
+      const body = await request.json();
+      const response = await fetch(STUDY_API_CHAT_URL + "/consent", {
+        method: "POST",
+        headers: {
+          apikey: STUDY_SUPABASE_PUBLISHABLE_KEY,
+          Authorization: authorization,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+        cache: "no-store",
+        signal: AbortSignal.timeout(12_000),
+      });
+      const result = await response.json().catch(() => ({ error: "Risposta non valida dal servizio Preview." }));
+      return NextResponse.json(result, { status: response.status, headers: { "Cache-Control": "no-store" } });
+    } catch {
+      return errorJson("Il servizio di consenso di test non è momentaneamente disponibile.", 503);
+    }
+  }
+
   if (process.env.VERCEL_ENV !== "production") {
     return errorJson("Le registrazioni e le revoche dei consensi sono abilitate soltanto nel sito pubblico di produzione. Nessun consenso viene salvato in questo ambiente.", 409);
   }
