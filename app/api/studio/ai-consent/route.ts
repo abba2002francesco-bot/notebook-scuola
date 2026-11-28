@@ -127,8 +127,8 @@ function hasActiveGuardianInvitation(
 export async function POST(request: NextRequest) {
   const userId = await getSupabaseUserIdFromRequest(request);
   if (!userId) return errorJson("Accedi nuovamente a Notebook Scuola.", 401);
-  if (process.env.VERCEL_ENV === "preview") {
-    return errorJson("Le registrazioni e le revoche dei consensi sono disabilitate nella Preview. Nessun consenso reale viene salvato in questo ambiente.", 409);
+  if (process.env.VERCEL_ENV !== "production") {
+    return errorJson("Le registrazioni e le revoche dei consensi sono abilitate soltanto nel sito pubblico di produzione. Nessun consenso viene salvato in questo ambiente.", 409);
   }
 
   let body: { action?: unknown; accepted?: unknown };
@@ -193,9 +193,6 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === "request_parent") {
-      if (process.env.VERCEL_ENV === "preview") {
-        return errorJson("L'invio delle richieste genitoriali è disabilitato nella Preview protetta. Sarà attivato soltanto quando il flusso sarà pubblicato sul dominio pubblico.", 409);
-      }
       if (context.eligibility !== "parental_consent" || !context.parentalRequestId || !context.guardianEmail) {
         return errorJson("Non è disponibile una richiesta genitoriale verificata per questo account.", 403);
       }
