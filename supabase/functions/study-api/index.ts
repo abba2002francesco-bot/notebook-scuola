@@ -1192,7 +1192,7 @@ type StudyAiConsentStatus = {
 
 async function getPrimaryAiConsent(request: Request): Promise<StudyAiConsentStatus> {
   const authorization = request.headers.get("authorization") ?? "";
-  if (!/^Bearer\\s+.+$/i.test(authorization)) {
+  if (!/^Bearer\s+.+$/i.test(authorization)) {
     throw new Error("AI_CONSENT_AUTH_MISSING");
   }
 
