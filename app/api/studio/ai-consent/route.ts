@@ -40,6 +40,18 @@ async function getAccountContext(admin: ReturnType<typeof createSupabaseAdmin>, 
 
   if (error) throw new Error("REGISTRATION_CONTEXT_LOOKUP_FAILED");
   if (!ticket) {
+    const { data: legacyAttestation, error: attestationError } = await admin
+      .from("study_ai_legacy_age_attestations")
+      .select("user_id")
+      .eq("user_id", userId)
+      .eq("actor_user_id", userId)
+      .eq("age_threshold", "14_plus")
+      .maybeSingle();
+
+    if (attestationError) throw new Error("LEGACY_AGE_ATTESTATION_LOOKUP_FAILED");
+    if (legacyAttestation) {
+      return { eligibility: "age_14_plus", parentalRequestId: null, guardianEmail: null, guardianName: null, guardianRelationship: null };
+    }
     return { eligibility: "unverified", parentalRequestId: null, guardianEmail: null, guardianName: null, guardianRelationship: null };
   }
 
@@ -75,6 +87,60 @@ async function getAccountContext(admin: ReturnType<typeof createSupabaseAdmin>, 
     guardianName: parentRequest.guardian_name,
     guardianRelationship: parentRequest.guardian_relationship,
   };
+}
+
+async function createLegacyAgeAttestation(
+  admin: ReturnType<typeof createSupabaseAdmin>,
+  userId: string,
+) {
+  const cutoff = Date.parse("2026-11-28T00:00:00.000Z");
+  const { data: authResult, error: authError } = await admin.auth.admin.getUserById(userId);
+  if (authError || !authResult.user || Date.parse(authResult.user.created_at) >= cutoff) {
+    return { ok: false as const, message: "Questa procedura è disponibile soltanto per account creati prima del nuovo sistema di registrazione." };
+  }
+
+  const { data: priorTicket, error: ticketError } = await admin
+    .from("registration_authorizations")
+    .select("id")
+    .eq("consumed_by_auth_user_id", userId)
+    .limit(1)
+    .maybeSingle();
+  if (ticketError) throw new Error("LEGACY_REGISTRATION_LOOKUP_FAILED");
+  if (priorTicket) {
+    return { ok: false as const, message: "Il percorso di registrazione di questo account deve essere verificato con la procedura originale." };
+  }
+
+  const { data: parentRequest, error: parentError } = await admin
+    .from("parental_consent_requests")
+    .select("id")
+    .eq("auth_user_id", userId)
+    .limit(1)
+    .maybeSingle();
+  if (parentError) throw new Error("LEGACY_PARENTAL_LOOKUP_FAILED");
+  if (parentRequest) {
+    return { ok: false as const, message: "Questo account è collegato a una richiesta genitoriale e non può utilizzare la dichiarazione per account legacy." };
+  }
+
+  const { data: existing, error: existingError } = await admin
+    .from("study_ai_legacy_age_attestations")
+    .select("user_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (existingError) throw new Error("LEGACY_AGE_ATTESTATION_LOOKUP_FAILED");
+  if (existing) return { ok: true as const };
+
+  const { error: insertError } = await admin.from("study_ai_legacy_age_attestations").insert({
+    user_id: userId,
+    actor_user_id: userId,
+    age_threshold: "14_plus",
+    attestation_version: "2026-11-28-legacy-age-v1",
+  });
+  if (insertError) {
+    if (insertError.code === "23505") return { ok: true as const };
+    console.error("[Studio AI consent] Could not store legacy age attestation", insertError.code);
+    throw new Error("LEGACY_AGE_ATTESTATION_INSERT_FAILED");
+  }
+  return { ok: true as const };
 }
 
 async function getEvents(admin: ReturnType<typeof createSupabaseAdmin>, userId: string) {
@@ -142,6 +208,21 @@ export async function POST(request: NextRequest) {
 
   const action = typeof body.action === "string" ? body.action : "";
   const admin = createSupabaseAdmin();
+
+  if (action === "attest_legacy_age") {
+    if (body.accepted !== true) return errorJson("Per proseguire devi confermare la dichiarazione di età.", 400);
+    try {
+      const attestation = await createLegacyAgeAttestation(admin, userId);
+      if (!attestation.ok) return errorJson(attestation.message, 403);
+      return NextResponse.json(
+        { status: "age_attested", message: "Dichiarazione registrata. È ancora necessario esprimere separatamente, se lo desideri, il consenso facoltativo per l'assistente AI." },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    } catch (error) {
+      console.error("[Studio AI consent] Legacy age attestation failed", error instanceof Error ? error.message : "unknown");
+      return errorJson("Non è stato possibile registrare la dichiarazione. Riprova.", 503);
+    }
+  }
 
   try {
     const context = await getAccountContext(admin, userId);
