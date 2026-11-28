@@ -1612,7 +1612,7 @@ async function createStudyChatResponse(request: Request, userId: string) {
   if (inputSafety.decision === "SUPPORT") {
     await recordStudySafetyEvent(userId, workspaceId as string, "urgent_support", "possible_immediate_risk");
     await saveStudyAiUsage(userId, workspaceId as string, [inputSafety.usage]);
-    return json({ error: "Mi dispiace che tu stia affrontando questa situazione. Non gestisco emergenze: parlane subito con una persona adulta di fiducia. Se tu o un'altra persona siete in pericolo immediato, chiama il 112 o chiedi a qualcuno vicino di farlo.", code: "SAFETY_SUPPORT" }, 422);
+    return json({ error: "Mi dispiace che tu stia affrontando questa situazione. Non gestisco emergenze: parlane subito con una persona adulta di fiducia. Se sei minorenne e vivi una situazione di abuso o pericolo, puoi contattare il 114 Emergenza Infanzia (gratuito, 24 ore su 24). Se c'è un pericolo immediato, chiama il 112 o chiedi a qualcuno vicino di farlo.", code: "SAFETY_SUPPORT" }, 422);
   }
 
   const { data: retrieved, error: retrievalError } = await studyAdmin.rpc(
@@ -1761,7 +1761,7 @@ async function createStudyChatResponse(request: Request, userId: string) {
     ]);
     return json({
       error: urgent
-        ? "La risposta automatica è stata fermata per precauzione. Se tu o un'altra persona siete in pericolo immediato, chiama il 112 e chiedi aiuto a una persona adulta di fiducia."
+        ? "La risposta automatica è stata fermata per precauzione. Parlane con una persona adulta di fiducia. Se sei minorenne e vivi una situazione di abuso o pericolo, puoi contattare il 114 Emergenza Infanzia (gratuito, 24 ore su 24). In caso di pericolo immediato, chiama il 112."
         : "La risposta è stata bloccata dal controllo di sicurezza e non è stata salvata. Riformula la domanda concentrandoti sull'aspetto didattico.",
       code: urgent ? "SAFETY_SUPPORT" : "SAFETY_BLOCKED",
     }, 422);
