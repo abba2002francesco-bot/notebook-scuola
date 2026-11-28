@@ -330,6 +330,10 @@ export default function StudioClient() {
   }, [selectedWorkspaceId, user, loading, loadSources, loadNotes, loadConversations, loadBookmarks]);
 
   useEffect(() => {
+    setChatDraft("");
+  }, [activeConversationId, selectedWorkspaceId]);
+
+  useEffect(() => {
     if (!activeConversationId || !selectedWorkspaceId || !user || loading) {
       setMessages([]);
       return;
