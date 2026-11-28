@@ -43,8 +43,13 @@ async function forward(request: NextRequest, method: "GET" | "POST") {
       signal: AbortSignal.timeout(method === "POST" ? 55_000 : 15_000),
     });
     const upstreamResult = await response.json().catch(() => ({ error: "Risposta non valida dal servizio Studio." }));
+    const previewTestMode = method === "GET" && upstreamResult?.consent_mode === "preview_test";
     const result = method === "GET" && upstreamResult && typeof upstreamResult === "object" && !Array.isArray(upstreamResult)
-      ? { ...upstreamResult, consent_mutations_enabled: process.env.VERCEL_ENV === "production" }
+      ? {
+          ...upstreamResult,
+          consent_mutations_enabled: process.env.VERCEL_ENV === "production" || previewTestMode,
+          preview_test_mode: previewTestMode,
+        }
       : upstreamResult;
     return NextResponse.json(result, { status: response.status, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
