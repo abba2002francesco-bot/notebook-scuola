@@ -1164,6 +1164,7 @@ async function chunkSource(request: Request, userId: string) {
 
 
 const AI_MODEL_ALLOWLIST = new Set(["claude-haiku-5-5"]);
+const AI_CONSENT_VERSION = "2026-11-28-anthropic-studio-v1";
 const AI_DAILY_GLOBAL_LIMIT = 20;
 const AI_DAILY_USER_LIMIT = 5;
 const AI_MAX_INPUT_CHARS = 5_000;
@@ -1210,15 +1211,105 @@ async function getPrimaryAiConsent(request: Request): Promise<StudyAiConsentStat
   return data as StudyAiConsentStatus;
 }
 
-async function getChatStatus(request: Request) {
+async function getEffectiveStudyAiConsent(
+  request: Request,
+  userId: string,
+): Promise<StudyAiConsentStatus> {
+  const primaryConsent = await getPrimaryAiConsent(request);
+  const previewTestMode = Deno.env.get("STUDY_AI_CONSENT_MODE") === "preview_test";
+
+  if (previewTestMode) {
+    if (primaryConsent.eligibility !== "age_14_plus") {
+      return {
+        ...primaryConsent,
+        consent_status: primaryConsent.eligibility === "parental_consent" ? "parent_needed" : "unverified",
+        can_self_consent: false,
+      };
+    }
+    const { data: testConsent, error } = await studyAdmin
+      .from("study_ai_preview_test_consents")
+      .select("consent_version,granted_at,revoked_at")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) throw new Error("PREVIEW_AI_CONSENT_LOOKUP_FAILED");
+    const active = testConsent?.consent_version === AI_CONSENT_VERSION &&
+      Boolean(testConsent.granted_at) && !testConsent.revoked_at;
+    return {
+      ...primaryConsent,
+      consent_status: active ? "granted" : "not_granted",
+      consent_version: active ? AI_CONSENT_VERSION : undefined,
+      can_self_consent: !active,
+    };
+  }
+
+  if (primaryConsent.consent_status === "granted" && primaryConsent.consent_version !== AI_CONSENT_VERSION) {
+    return {
+      ...primaryConsent,
+      consent_status: primaryConsent.eligibility === "parental_consent" ? "parent_needed" : "not_granted",
+      can_self_consent: primaryConsent.eligibility === "age_14_plus",
+    };
+  }
+  return primaryConsent;
+}
+
+async function managePreviewStudyAiConsent(request: Request, userId: string) {
+  if (Deno.env.get("STUDY_AI_CONSENT_MODE") !== "preview_test") {
+    return json({ error: "Il consenso di test è disponibile soltanto nella Preview isolata." }, 403);
+  }
+
+  const primaryConsent = await getPrimaryAiConsent(request);
+  if (primaryConsent.eligibility !== "age_14_plus") {
+    return json({ error: "Per questa Preview il consenso di test è consentito soltanto agli account con percorso 14+ verificato. Il percorso genitoriale resta disabilitato nella Preview." }, 403);
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readJson(request, 8_192);
+  } catch {
+    return json({ error: "Richiesta di consenso non valida." }, 400);
+  }
+  const action = body.action;
+  if (action === "grant") {
+    if (body.accepted !== true) return json({ error: "Per proseguire devi selezionare la casella di consenso." }, 400);
+    const { error } = await studyAdmin.from("study_ai_preview_test_consents").upsert({
+      user_id: userId,
+      consent_version: AI_CONSENT_VERSION,
+      granted_at: new Date().toISOString(),
+      revoked_at: null,
+    }, { onConflict: "user_id" });
+    if (error) {
+      console.error("[study-api] preview AI consent insert failed", error.code ?? "unknown");
+      return json({ error: "Non è stato possibile registrare il consenso di test." }, 503);
+    }
+    return json({ status: "granted", message: "Consenso di test registrato soltanto nel database DEV. Non modifica il consenso del sito pubblico e non invia email." });
+  }
+  if (action === "withdraw") {
+    const { error } = await studyAdmin.from("study_ai_preview_test_consents")
+      .update({ revoked_at: new Date().toISOString() })
+      .eq("user_id", userId)
+      .eq("consent_version", AI_CONSENT_VERSION)
+      .is("revoked_at", null);
+    if (error) {
+      console.error("[study-api] preview AI consent withdrawal failed", error.code ?? "unknown");
+      return json({ error: "Non è stato possibile revocare il consenso di test." }, 503);
+    }
+    return json({ status: "withdrawn", message: "Consenso di test revocato nel database DEV." });
+  }
+  return json({ error: "Azione di consenso non riconosciuta." }, 400);
+}
+
+async function getChatStatus(request: Request, userId: string) {
   const config = getStudyAiConfiguration();
-  const consent = await getPrimaryAiConsent(request);
+  const consent = await getEffectiveStudyAiConsent(request, userId);
+  const consentCurrent = consent.consent_status === "granted" && consent.consent_version === AI_CONSENT_VERSION;
+  const previewTestMode = Deno.env.get("STUDY_AI_CONSENT_MODE") === "preview_test";
   return json({
-    ready: config.ready && consent.consent_status === "granted",
+    ready: config.ready && consentCurrent,
     configured: config.ready,
     provider: config.ready ? config.provider : null,
     model_id: config.ready ? config.model : null,
     consent,
+    consent_mode: previewTestMode ? "preview_test" : "production",
     requires_source_documents: true,
   });
 }
@@ -1411,7 +1502,7 @@ async function reportStudyMessage(request: Request, userId: string) {
 
 async function getStudyAiStatus(request: Request, _userId: string) {
   try {
-    return await getChatStatus(request);
+    return await getChatStatus(request, _userId);
   } catch {
     return json({
       ready: false,
@@ -1433,14 +1524,14 @@ async function createStudyChatResponse(request: Request, userId: string) {
 
   let consent: StudyAiConsentStatus;
   try {
-    consent = await getPrimaryAiConsent(request);
+    consent = await getEffectiveStudyAiConsent(request, userId);
   } catch {
     return json({
       error: "Non è stato possibile verificare il consenso AI. Nessun messaggio è stato inviato al provider.",
       code: "AI_CONSENT_CHECK_FAILED",
     }, 503);
   }
-  if (consent.consent_status !== "granted") {
+  if (consent.consent_status !== "granted" || consent.consent_version !== AI_CONSENT_VERSION) {
     return json({
       error: "Per usare l'assistente è necessario un consenso valido. Nessun messaggio è stato inviato al provider.",
       code: "AI_CONSENT_REQUIRED",
@@ -1575,6 +1666,9 @@ async function createStudyChatResponse(request: Request, userId: string) {
     "Se le fonti non contengono una risposta sufficiente, dichiaralo chiaramente e indica quale informazione manca. Non colmare i vuoti con conoscenze esterne.",
     "Per matematica e fisica mostra i passaggi solo quando sono sostenuti dalle fonti o derivano da trasformazioni matematiche esplicite; verifica i calcoli e segnala le ipotesi.",
     "Scrivi in modo chiaro, rigoroso e adatto allo studio. Non affermare di aver letto parti del documento non incluse nel contesto.",
+    "Sei un sistema AI, non una persona o un professionista umano. Non chiedere mai indirizzo, numero di telefono, password, coordinate precise, contatti privati o altri identificatori personali dello studente.",
+    "Mantieni contenuti e linguaggio appropriati per studenti minorenni. Non creare contenuti sessuali espliciti, non sessualizzare minori e non facilitare grooming, abuso, autolesionismo, suicidio, violenza o altre attività pericolose.",
+    "Se emergono segnali di pericolo o richieste di aiuto personale, non improvvisare assistenza clinica: incoraggia a parlare con una persona adulta di fiducia e a contattare i servizi di emergenza in caso di pericolo immediato.",
   ].join("\n");
 
   const userPrompt = "DOMANDA DELLO STUDENTE:\n" + question +
@@ -1687,7 +1781,6 @@ async function createStudyChatResponse(request: Request, userId: string) {
   }
 
   const usedCitations = citations.filter((citation) => acceptedRefs.includes(citation.ref));
-  const requestId = crypto.randomUUID();
   const usageInfo = providerPayload?.usage ?? {};
   const { data: savedMessages, error: saveError } = await studyAdmin
     .from("study_messages")
@@ -1785,6 +1878,7 @@ Deno.serve(async (request: Request) => {
   if (route === "bookmarks" && request.method === "GET") return await listBookmarkedMessages(request, user.id);
   if (route === "chat/status" && request.method === "GET") return await getStudyAiStatus(request, user.id);
   if (route === "chat" && request.method === "POST") return await createStudyChatResponse(request, user.id);
+  if (route === "chat/consent" && request.method === "POST") return await managePreviewStudyAiConsent(request, user.id);
   if (route === "safety/report" && request.method === "POST") return await reportStudyMessage(request, user.id);
   if (route === "notes" && request.method === "GET") return await listNotes(request, user.id);
   if (route === "notes" && request.method === "POST") return await saveNote(request, user.id);
