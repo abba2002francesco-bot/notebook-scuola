@@ -1456,7 +1456,9 @@ async function saveStudyAiUsage(
 ) {
   const inputTokens = usageItems.reduce((sum, item) => sum + Math.max(0, Math.trunc(item.input_tokens ?? 0)), 0);
   const outputTokens = usageItems.reduce((sum, item) => sum + Math.max(0, Math.trunc(item.output_tokens ?? 0)), 0);
-  const estimatedCostUsd = (inputTokens * 0.10 + outputTokens * 0.50) / 1_000_000;
+  // Claude Haiku 5.5 base price: $0.10/M input and $0.50/M output.
+  // US-only inference applies Anthropic's 1.1x residency multiplier.
+  const estimatedCostUsd = (inputTokens * 0.11 + outputTokens * 0.55) / 1_000_000;
   const { error } = await studyAdmin.from("study_usage_events").insert({
     request_id: crypto.randomUUID(),
     user_id: userId,
