@@ -199,7 +199,7 @@ export async function POST(request: NextRequest) {
 
   if (process.env.VERCEL_ENV === "preview") {
     const authorization = request.headers.get("authorization") || "";
-    if (!STUDY_API_CHAT_URL || !STUDY_SUPABASE_PUBLISHABLE_KEY || !/^Bearer\\s+.+$/i.test(authorization)) {
+    if (!STUDY_API_CHAT_URL || !STUDY_SUPABASE_PUBLISHABLE_KEY || !/^Bearer\s+.+$/i.test(authorization)) {
       return errorJson("Configurazione Preview non disponibile. Nessun consenso è stato registrato.", 503);
     }
     try {
