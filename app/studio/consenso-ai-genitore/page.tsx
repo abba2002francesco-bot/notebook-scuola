@@ -163,7 +163,7 @@ export default function AiGuardianConsentPage() {
                     Dichiaro di esercitare la responsabilità genitoriale o tutoriale sullo studente,
                     di aver letto l'informativa e autorizzo, per la finalità descritta, il trattamento
                     dei dati dello studente tramite l'assistente AI Notebook Scuola Studio e la
-                    trasmissione a Groq dei dati e dei contenuti sopra indicati.
+                    trasmissione ad Anthropic/Claude dei dati e dei contenuti sopra indicati, inclusi i controlli automatici di sicurezza descritti nell’informativa privacy.
                   </span>
                 </label>
               </div>
