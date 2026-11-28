@@ -1182,12 +1182,41 @@ function getStudyAiConfiguration() {
   return { provider, apiKey, model, ready };
 }
 
-function getChatStatus() {
+type StudyAiConsentStatus = {
+  eligibility: "age_14_plus" | "parental_consent" | "unverified";
+  consent_status: "granted" | "not_granted" | "parent_pending" | "parent_needed" | "unverified";
+  consent_request_id?: string;
+  consent_version?: string;
+  can_self_consent: boolean;
+};
+
+async function getPrimaryAiConsent(request: Request): Promise<StudyAiConsentStatus> {
+  const authorization = request.headers.get("authorization") ?? "";
+  if (!/^Bearer\\s+.+$/i.test(authorization)) {
+    throw new Error("AI_CONSENT_AUTH_MISSING");
+  }
+
+  const userClient = createClient(PRIMARY_AUTH_URL, PRIMARY_AUTH_PUBLISHABLE_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    global: { headers: { Authorization: authorization } },
+  });
+  const { data, error } = await userClient.rpc("study_ai_consent_status");
+  if (error || !data || typeof data !== "object") {
+    console.error("[study-api] primary consent lookup failed", error?.code ?? "invalid_response");
+    throw new Error("AI_CONSENT_LOOKUP_FAILED");
+  }
+  return data as StudyAiConsentStatus;
+}
+
+async function getChatStatus(request: Request) {
   const config = getStudyAiConfiguration();
+  const consent = await getPrimaryAiConsent(request);
   return json({
-    ready: config.ready,
+    ready: config.ready && consent.consent_status === "granted",
+    configured: config.ready,
     provider: config.ready ? config.provider : null,
     model_id: config.ready ? config.model : null,
+    consent,
     requires_source_documents: true,
   });
 }
@@ -1244,17 +1273,42 @@ async function getChatUsageCounts(userId: string) {
   };
 }
 
-async function getStudyAiStatus(_request: Request, _userId: string) {
-  return getChatStatus();
+async function getStudyAiStatus(request: Request, _userId: string) {
+  try {
+    return await getChatStatus(request);
+  } catch {
+    return json({
+      ready: false,
+      configured: false,
+      error: "Non è stato possibile verificare lo stato del consenso AI. Riprova tra poco.",
+      consent: { eligibility: "unverified", consent_status: "unverified", can_self_consent: false },
+    }, 503);
+  }
 }
 
 async function createStudyChatResponse(request: Request, userId: string) {
   const config = getStudyAiConfiguration();
   if (!config.ready) {
     return json({
-      error: "L'assistente AI non è ancora configurato. Nessun messaggio è stato inviato e nessun dato è uscito da Notebook Scuola.",
+      error: "L'assistente AI non è ancora attivato. Nessun messaggio è stato inviato a un modello AI.",
       code: "AI_NOT_CONFIGURED",
     }, 503);
+  }
+
+  let consent: StudyAiConsentStatus;
+  try {
+    consent = await getPrimaryAiConsent(request);
+  } catch {
+    return json({
+      error: "Non è stato possibile verificare il consenso AI. Nessun messaggio è stato inviato al provider.",
+      code: "AI_CONSENT_CHECK_FAILED",
+    }, 503);
+  }
+  if (consent.consent_status !== "granted") {
+    return json({
+      error: "Per usare l'assistente è necessario un consenso valido. Nessun messaggio è stato inviato al provider.",
+      code: "AI_CONSENT_REQUIRED",
+    }, 403);
   }
 
   let body: Record<string, unknown>;
