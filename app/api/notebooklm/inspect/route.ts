@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Collega prima il tuo account Google con il pulsante qui sopra." }, { status: 401 });
     }
 
-    // Protegge la chiave Gemini condivisa: ogni account può richiedere al massimo
+    // Protegge la chiave Anthropic condivisa: ogni account può richiedere al massimo
     // 10 generazioni AI all'ora. La lettura dei metadati senza AI resta disponibile.
     if (body?.generateAi === true) {
       const admin = createSupabaseAdmin();
@@ -107,16 +107,16 @@ export async function POST(request: NextRequest) {
           levels: LEVELS,
           contentTypes: CONTENT_TYPES,
         });
-        if (!suggestions) aiWarning = "Titolo e fonti letti correttamente. Per attivare i suggerimenti AI aggiungi GEMINI_API_KEY su Vercel.";
+        if (!suggestions) aiWarning = "Titolo e fonti letti correttamente. Per attivare i suggerimenti AI aggiungi ANTHROPIC_API_KEY su Vercel.";
       } catch (aiError) {
-        const detail = aiError instanceof Error ? aiError.message : "Errore Gemini non identificato.";
-        console.error("[Notebook inspection] Gemini suggestions failed", {
+        const detail = aiError instanceof Error ? aiError.message : "Errore Claude non identificato.";
+        console.error("[Notebook inspection] Claude suggestions failed", {
           message: detail.slice(0, 500),
         });
-        aiWarning = `Gemini non ha generato i suggerimenti. Dettaglio: ${detail.slice(0, 300)}`;
+        aiWarning = `Claude non ha generato i suggerimenti. Dettaglio: ${detail.slice(0, 300)}`;
       }
     } else {
-      aiWarning = "Titolo e numero delle fonti letti. Per ricevere i suggerimenti descrittivi AI, seleziona prima l'autorizzazione a Gemini.";
+      aiWarning = "Titolo e numero delle fonti letti. Per ricevere i suggerimenti descrittivi AI, seleziona prima l'autorizzazione ai suggerimenti AI.";
     }
 
     return NextResponse.json({
