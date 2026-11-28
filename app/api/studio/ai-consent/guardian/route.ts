@@ -124,6 +124,9 @@ export async function POST(request: NextRequest) {
     });
 
     if (insertError) {
+      if (insertError.code === "23505") {
+        return errorJson("Questa richiesta è stata già autorizzata o rifiutata. Aggiorna la pagina per vedere lo stato aggiornato.", 409);
+      }
       console.error("[Studio AI guardian consent] Decision insert failed", insertError.code);
       return errorJson("Non è stato possibile registrare la decisione. Aggiorna la pagina e riprova.", 503);
     }
