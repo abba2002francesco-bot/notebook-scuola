@@ -289,6 +289,7 @@ export async function generateNotebookSuggestions(input: {
     },
     body: JSON.stringify({
       model,
+      inference_geo: "us",
       max_tokens: 1200,
       system: systemPrompt,
       messages: [{
