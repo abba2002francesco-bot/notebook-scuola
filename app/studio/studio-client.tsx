@@ -109,6 +109,7 @@ type StudyAiConsent = {
   consent_request_id?: string;
   consent_version?: string;
   can_self_consent: boolean;
+  can_attest_legacy?: boolean;
 };
 
 type StudyBookmark = {
@@ -183,6 +184,7 @@ export default function StudioClient() {
   const [consentMutationsEnabled, setConsentMutationsEnabled] = useState(false);
   const [aiConsent, setAiConsent] = useState<StudyAiConsent | null>(null);
   const [aiConsentAccepted, setAiConsentAccepted] = useState(false);
+  const [legacyAgeAccepted, setLegacyAgeAccepted] = useState(false);
   const [aiConsentBusy, setAiConsentBusy] = useState(false);
   const [aiConsentNotice, setAiConsentNotice] = useState("");
   const [aiStatusLoading, setAiStatusLoading] = useState(false);
@@ -227,7 +229,7 @@ export default function StudioClient() {
     }
   }, [getAccessToken]);
 
-  async function submitAiConsent(action: "grant" | "request_parent" | "withdraw") {
+  async function submitAiConsent(action: "grant" | "request_parent" | "withdraw" | "attest_legacy_age") {
     if (aiConsentBusy) return;
     if (!consentMutationsEnabled) {
       setAiConsentNotice("Questa è una Preview di collaudo: non vengono registrati consensi, inviate email o modificate autorizzazioni reali.");
@@ -235,6 +237,10 @@ export default function StudioClient() {
     }
     if (action === "grant" && !aiConsentAccepted) {
       setAiConsentNotice("Per proseguire devi leggere l'informativa e selezionare la casella di consenso.");
+      return;
+    }
+    if (action === "attest_legacy_age" && !legacyAgeAccepted) {
+      setAiConsentNotice("Per proseguire devi confermare la dichiarazione di età.");
       return;
     }
     setAiConsentBusy(true);
@@ -248,12 +254,16 @@ export default function StudioClient() {
           "Content-Type": "application/json",
           Authorization: "Bearer " + token,
         },
-        body: JSON.stringify({ action, accepted: action === "grant" }),
+        body: JSON.stringify({
+          action,
+          accepted: action === "grant" ? aiConsentAccepted : action === "attest_legacy_age" ? legacyAgeAccepted : false,
+        }),
       });
       const result = await response.json().catch(() => ({})) as { message?: string; error?: string };
       if (!response.ok) throw new Error(result.error || "Non è stato possibile aggiornare il consenso.");
       setAiConsentNotice(result.message || "Stato del consenso aggiornato.");
       setAiConsentAccepted(false);
+      setLegacyAgeAccepted(false);
       await loadAiStatus();
     } catch (caught) {
       setAiConsentNotice(caught instanceof Error ? caught.message : "Operazione non riuscita.");
@@ -1420,6 +1430,33 @@ export default function StudioClient() {
                     Abbiamo inviato al genitore o tutore una richiesta separata. L'assistente AI non è utilizzabile
                     finché non viene registrata la sua autorizzazione.
                   </p>
+                </>
+              ) : aiConsent?.consent_status === "unverified" && aiConsent.can_attest_legacy === true ? (
+                <>
+                  <strong>Dichiarazione d'età per account esistente</strong>
+                  <p style={{ margin: "7px 0 10px", color: "var(--muted)", lineHeight: 1.6 }}>
+                    Questo account è stato creato prima dell'attuale procedura di registrazione. Puoi completare il
+                    profilo dichiarando di avere almeno 14 anni. La dichiarazione sarà registrata con data e versione
+                    e serve soltanto a definire il percorso corretto: non attiva l'assistente AI e non equivale al
+                    consenso al trattamento dei dati per usare la chat.
+                  </p>
+                  <label style={{ display: "flex", alignItems: "flex-start", gap: 9, lineHeight: 1.55, marginBottom: 12 }}>
+                    <input
+                      type="checkbox"
+                      checked={legacyAgeAccepted}
+                      onChange={(event) => setLegacyAgeAccepted(event.target.checked)}
+                      style={{ width: 17, minWidth: 17, marginTop: 3, accentColor: "var(--accent)" }}
+                    />
+                    <span>Dichiaro di essere il titolare di questo account e di avere almeno 14 anni.</span>
+                  </label>
+                  <button
+                    type="button"
+                    className="button button-primary"
+                    disabled={aiConsentBusy || !legacyAgeAccepted || !consentMutationsEnabled}
+                    onClick={() => void submitAiConsent("attest_legacy_age")}
+                  >
+                    {aiConsentBusy ? "Registrazione…" : "Conferma la dichiarazione d'età"}
+                  </button>
                 </>
               ) : (
                 <>
