@@ -22,6 +22,9 @@ alter table public.study_source_chunks
   drop constraint if exists study_chunks_embedding_model_length;
 
 alter table public.study_source_chunks
+  drop constraint if exists study_chunks_embedding_metadata_valid;
+
+alter table public.study_source_chunks
   add constraint study_chunks_embedding_metadata_valid
   check (
     (embedding is null and embedding_dimensions is null and embedding_model is null)
