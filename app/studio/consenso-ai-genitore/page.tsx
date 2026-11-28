@@ -101,17 +101,14 @@ export default function AiGuardianConsentPage() {
         </p>
 
         <div className="alert" style={{ margin: "18px 0", lineHeight: 1.65 }}>
-          <strong>Quali dati possono essere inviati a Groq?</strong>
+          <strong>Quali dati possono essere inviati ad Anthropic?</strong>
           <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>
             <li>la domanda scritta dallo studente;</li>
             <li>fino a 6 brevi estratti pertinenti dei documenti caricati, non il file originale completo;</li>
             <li>fino a 4 messaggi precedenti della conversazione, entro i limiti tecnici indicati nell'informativa.</li>
           </ul>
           <p style={{ margin: "10px 0 0" }}>
-            Groq è un fornitore con infrastruttura negli Stati Uniti. Notebook Scuola conserva inoltre
-            documenti, testi estratti, appunti e cronologia nel proprio database privato. La modalità
-            Zero Data Retention, quando attiva, impedisce a Groq di conservare input e output per
-            monitoraggio di affidabilità e abusi; non elimina il trasferimento negli Stati Uniti.
+            Il servizio usa Anthropic tramite Claude API. La domanda viene sottoposta a un controllo automatico di sicurezza prima della generazione e la bozza della risposta viene controllata prima di essere mostrata. Il routing geografico predefinito è globale e i dati vengono archiviati negli Stati Uniti; il trattamento non è garantito esclusivamente nello Spazio economico europeo. La policy standard dell'API prevede la cancellazione di input e output entro 30 giorni, salvo eccezioni contrattuali, legali o di applicazione delle policy. Notebook Scuola non dispone di un accordo Zero Data Retention (ZDR). I file originali completi non vengono inviati nella richiesta.
           </p>
         </div>
 
