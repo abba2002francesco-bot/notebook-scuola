@@ -1163,7 +1163,7 @@ async function chunkSource(request: Request, userId: string) {
 }
 
 
-const AI_MODEL_ALLOWLIST = new Set(["openai/gpt-oss-120b", "openai/gpt-oss-20b"]);
+const AI_MODEL_ALLOWLIST = new Set(["claude-haiku-5-5"]);
 const AI_DAILY_GLOBAL_LIMIT = 20;
 const AI_DAILY_USER_LIMIT = 5;
 const AI_MAX_INPUT_CHARS = 5_000;
@@ -1173,12 +1173,14 @@ function getStudyAiConfiguration() {
   const provider = (Deno.env.get("STUDY_AI_PROVIDER") ?? "").trim().toLowerCase();
   const apiKey = Deno.env.get("STUDY_AI_API_KEY") ?? "";
   const enabled = Deno.env.get("STUDY_AI_ENABLED") === "true";
-  const zdrConfirmed = Deno.env.get("STUDY_AI_ZDR_CONFIRMED") === "true";
+  // Anthropic's standard API retention is not Zero Data Retention (ZDR).
+  // Keep activation blocked until the controller has reviewed the actual retention terms.
+  const retentionReviewed = Deno.env.get("STUDY_AI_RETENTION_REVIEWED") === "true";
   const dataProcessingApproved = Deno.env.get("STUDY_AI_DATA_PROCESSING_APPROVED") === "true";
-  const configuredModel = Deno.env.get("STUDY_AI_MODEL_ID") ?? "openai/gpt-oss-120b";
-  const model = AI_MODEL_ALLOWLIST.has(configuredModel) ? configuredModel : "openai/gpt-oss-120b";
-  const ready = provider === "groq" && apiKey.length >= 20 && enabled &&
-    zdrConfirmed && dataProcessingApproved;
+  const configuredModel = Deno.env.get("STUDY_AI_MODEL_ID") ?? "claude-haiku-5-5";
+  const model = AI_MODEL_ALLOWLIST.has(configuredModel) ? configuredModel : "claude-haiku-5-5";
+  const ready = provider === "anthropic" && apiKey.length >= 20 && enabled &&
+    retentionReviewed && dataProcessingApproved;
   return { provider, apiKey, model, ready };
 }
 
@@ -1426,20 +1428,21 @@ async function createStudyChatResponse(request: Request, userId: string) {
 
   let providerResponse: Response;
   try {
-    providerResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    providerResponse = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
-        "Authorization": "Bearer " + config.apiKey,
+        "x-api-key": config.apiKey,
+        "anthropic-version": "2026-10-21",
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
         model: config.model,
+        system: systemPrompt,
         messages: [
-          { role: "system", content: systemPrompt },
           ...history,
           { role: "user", content: userPrompt },
         ],
-        max_completion_tokens: AI_MAX_OUTPUT_TOKENS,
+        max_tokens: AI_MAX_OUTPUT_TOKENS,
       }),
       signal: AbortSignal.timeout(45_000),
     });
@@ -1451,8 +1454,9 @@ async function createStudyChatResponse(request: Request, userId: string) {
   }
 
   const providerPayload = await providerResponse.json().catch(() => null) as {
-    choices?: Array<{ message?: { content?: string | null }; finish_reason?: string }>;
-    usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+    content?: Array<{ type?: string; text?: string }>;
+    usage?: { input_tokens?: number; output_tokens?: number };
+    stop_reason?: string | null;
     error?: { message?: string; type?: string; code?: string };
   } | null;
 
@@ -1464,13 +1468,17 @@ async function createStudyChatResponse(request: Request, userId: string) {
     const status = providerResponse.status === 429 ? 429 : 502;
     return json({
       error: providerResponse.status === 429
-        ? "Il limite temporaneo del servizio AI gratuito è stato raggiunto. Riprova più tardi."
+        ? "Il servizio AI ha raggiunto temporaneamente il limite di richieste o di credito. Riprova più tardi."
         : "Il servizio AI ha rifiutato la richiesta. Nessuna risposta è stata salvata.",
     }, status);
   }
 
-  const rawAnswer = providerPayload?.choices?.[0]?.message?.content;
-  if (typeof rawAnswer !== "string" || !rawAnswer.trim()) {
+  const rawAnswer = (providerPayload?.content ?? [])
+    .filter((block) => block.type === "text" && typeof block.text === "string")
+    .map((block) => block.text ?? "")
+    .join("\n")
+    .trim();
+  if (!rawAnswer) {
     return json({ error: "Il modello non ha restituito una risposta testuale valida." }, 502);
   }
 
@@ -1523,10 +1531,10 @@ async function createStudyChatResponse(request: Request, userId: string) {
   const title = conversation.title === "Nuova conversazione"
     ? question.replace(/\s+/g, " ").slice(0, 150)
     : conversation.title;
-  const inputTokens = Math.max(0, Math.trunc(usageInfo.prompt_tokens ?? 0));
-  const outputTokens = Math.max(0, Math.trunc(usageInfo.completion_tokens ?? 0));
-  // Groq published standard price for openai/gpt-oss-120b: $0.15/M input, $0.60/M output.
-  const estimatedCostUsd = (inputTokens * 0.15 + outputTokens * 0.60) / 1_000_000;
+  const inputTokens = Math.max(0, Math.trunc(usageInfo.input_tokens ?? 0));
+  const outputTokens = Math.max(0, Math.trunc(usageInfo.output_tokens ?? 0));
+  // Claude Haiku 5.5 standard API price for prompts <= 100k tokens: $0.10/M input, $0.50/M output.
+  const estimatedCostUsd = (inputTokens * 0.10 + outputTokens * 0.50) / 1_000_000;
   const [conversationUpdate, workspaceUpdate, usageInsert] = await Promise.all([
     studyAdmin.from("study_conversations")
       .update({ title, updated_at: now })
@@ -1541,7 +1549,7 @@ async function createStudyChatResponse(request: Request, userId: string) {
       request_id: requestId,
       user_id: userId,
       workspace_id: workspaceId,
-      provider: "groq",
+      provider: "anthropic",
       model_id: config.model,
       feature: "chat",
       input_tokens: inputTokens,
@@ -1561,8 +1569,8 @@ async function createStudyChatResponse(request: Request, userId: string) {
     messages: savedMessages,
     conversation: { ...conversation, title, updated_at: now },
     usage: {
-      input_tokens: usageInfo.prompt_tokens ?? null,
-      output_tokens: usageInfo.completion_tokens ?? null,
+      input_tokens: usageInfo.input_tokens ?? null,
+      output_tokens: usageInfo.output_tokens ?? null,
       model_id: config.model,
     },
   }, 201);
