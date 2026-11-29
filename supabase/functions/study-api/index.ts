@@ -1191,7 +1191,16 @@ type StudyAiConsentStatus = {
   consent_request_id?: string;
   consent_version?: string;
   can_self_consent: boolean;
+  preview_tester_required?: boolean;
 };
+
+function isPreviewAiTesterAllowed(userId: string) {
+  const allowedIds = (Deno.env.get("STUDY_AI_PREVIEW_ALLOWED_USER_IDS") ?? "")
+    .split(",")
+    .map((value) => value.trim().toLowerCase())
+    .filter((value) => isUuid(value));
+  return allowedIds.includes(userId.toLowerCase());
+}
 
 async function getPrimaryAiConsent(request: Request): Promise<StudyAiConsentStatus> {
   const authorization = request.headers.get("authorization") ?? "";
@@ -1219,13 +1228,6 @@ async function getEffectiveStudyAiConsent(
   const previewTestMode = Deno.env.get("STUDY_AI_CONSENT_MODE") === "preview_test";
 
   if (previewTestMode) {
-    if (primaryConsent.eligibility !== "age_14_plus") {
-      return {
-        ...primaryConsent,
-        consent_status: primaryConsent.eligibility === "parental_consent" ? "parent_needed" : "unverified",
-        can_self_consent: false,
-      };
-    }
     const { data: testConsent, error } = await studyAdmin
       .from("study_ai_preview_test_consents")
       .select("consent_version,granted_at,revoked_at")
@@ -1234,6 +1236,26 @@ async function getEffectiveStudyAiConsent(
     if (error) throw new Error("PREVIEW_AI_CONSENT_LOOKUP_FAILED");
     const active = testConsent?.consent_version === AI_CONSENT_VERSION &&
       Boolean(testConsent.granted_at) && !testConsent.revoked_at;
+
+    // Preview chat is restricted to adult test accounts explicitly allow-listed by the operator.
+    if (!isPreviewAiTesterAllowed(userId)) {
+      return {
+        ...primaryConsent,
+        consent_status: active ? "granted" : "unverified",
+        consent_version: active ? AI_CONSENT_VERSION : undefined,
+        can_self_consent: false,
+        preview_tester_required: true,
+      };
+    }
+
+    if (primaryConsent.eligibility !== "age_14_plus") {
+      return {
+        ...primaryConsent,
+        consent_status: primaryConsent.eligibility === "parental_consent" ? "parent_needed" : "unverified",
+        can_self_consent: false,
+      };
+    }
+
     return {
       ...primaryConsent,
       consent_status: active ? "granted" : "not_granted",
@@ -1258,9 +1280,6 @@ async function managePreviewStudyAiConsent(request: Request, userId: string) {
   }
 
   const primaryConsent = await getPrimaryAiConsent(request);
-  if (primaryConsent.eligibility !== "age_14_plus") {
-    return json({ error: "Per questa Preview il consenso di test è consentito soltanto agli account con percorso 14+ verificato. Il percorso genitoriale resta disabilitato nella Preview." }, 403);
-  }
 
   let body: Record<string, unknown>;
   try {
@@ -1270,6 +1289,12 @@ async function managePreviewStudyAiConsent(request: Request, userId: string) {
   }
   const action = body.action;
   if (action === "grant") {
+    if (!isPreviewAiTesterAllowed(userId)) {
+      return json({ error: "Il consenso di prova è riservato agli account adulti autorizzati dal gestore della Preview." }, 403);
+    }
+    if (primaryConsent.eligibility !== "age_14_plus") {
+      return json({ error: "Per questa Preview è comunque necessario un account con percorso 14+ verificato. Il percorso genitoriale resta disabilitato." }, 403);
+    }
     if (body.accepted !== true) return json({ error: "Per proseguire devi selezionare la casella di consenso." }, 400);
     const { error } = await studyAdmin.from("study_ai_preview_test_consents").upsert({
       user_id: userId,
@@ -1304,7 +1329,7 @@ async function getChatStatus(request: Request, userId: string) {
   const consentCurrent = consent.consent_status === "granted" && consent.consent_version === AI_CONSENT_VERSION;
   const previewTestMode = Deno.env.get("STUDY_AI_CONSENT_MODE") === "preview_test";
   return json({
-    ready: config.ready && consentCurrent,
+    ready: config.ready && consentCurrent && consent.preview_tester_required !== true,
     configured: config.ready,
     provider: config.ready ? config.provider : null,
     model_id: config.ready ? config.model : null,
@@ -1535,7 +1560,9 @@ async function createStudyChatResponse(request: Request, userId: string) {
       code: "AI_CONSENT_CHECK_FAILED",
     }, 503);
   }
-  if (consent.consent_status !== "granted" || consent.consent_version !== AI_CONSENT_VERSION) {
+  if (consent.preview_tester_required === true ||
+      consent.consent_status !== "granted" ||
+      consent.consent_version !== AI_CONSENT_VERSION) {
     return json({
       error: "Per usare l'assistente è necessario un consenso valido. Nessun messaggio è stato inviato al provider.",
       code: "AI_CONSENT_REQUIRED",
