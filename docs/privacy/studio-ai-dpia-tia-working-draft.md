@@ -70,6 +70,8 @@ Non vengono inviati i testi integrali delle fonti, la cronologia conversazionale
 
 **Protezione tecnica introdotta in Preview:** il backend restituisce nessun suggerimento salvo `ANTHROPIC_SUGGESTIONS_ENABLED=true`. La UI mostra il consenso soltanto se `NEXT_PUBLIC_ANTHROPIC_SUGGESTIONS_ENABLED=true`. Entrambe le variabili sono assenti/non abilitate nella configurazione di lavoro corrente; il backend resta quindi in default-deny anche se qualcuno invia direttamente una richiesta API con il flag client impostato.
 
+**Consenso ancora da implementare prima di riattivare la funzione:** nel database DEV interrogato è presente la tabella di consenso test per Studio, ma non una tabella dedicata ai consensi per i suggerimenti di pubblicazione. Al momento la scelta di autorizzazione dei suggerimenti è gestita nell'interfaccia client e non costituisce ancora una prova persistente verificata dal backend. Prima di abilitare la funzione occorre implementare una registrazione server-side versionata, collegata all'account, con timestamp, informativa/versione, revoca e percorso genitoriale ove necessario; la route che invia dati ad Anthropic deve rifiutare la richiesta in assenza di tale prova.
+
 ## 4. Localizzazione e trasferimenti
 
 - Il progetto Supabase DEV osservato è ospitato nella regione eu-west-1 (Irlanda).
@@ -140,7 +142,8 @@ Le seguenti condizioni devono essere soddisfatte prima di abilitare qualsiasi ch
 5. basi giuridiche, consensi, informative, conservazione e gestione diritti confermati;
 6. revisione del percorso minori, delle restrizioni d'età e del contenuto dei documenti caricabili;
 7. test di sicurezza e privacy su account adulti autorizzati e contenuti sintetici;
-8. approvazione operativa separata per Studio e per i suggerimenti pubblicazione.
+8. implementazione e test di un consenso persistente lato server per i suggerimenti di pubblicazione, con revoca e gestione dei minori;
+9. approvazione operativa separata per Studio e per i suggerimenti pubblicazione.
 
 **Stato operativo al 29 novembre 2026:** AI Studio disattivata tramite `STUDY_AI_ENABLED=false` e `STUDY_AI_DATA_PROCESSING_APPROVED=false` nel progetto DEV secondo l'impostazione comunicata dal gestore. La funzione dei suggerimenti è bloccata dal nuovo gate server-side default-deny. Nessuna di queste misure modifica il sito Production. La riattivazione non deve avvenire automaticamente alla ricezione della risposta Anthropic: i gate devono essere riesaminati uno per uno.
 
