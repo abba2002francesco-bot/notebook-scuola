@@ -4,6 +4,7 @@ import { AuthProvider } from "@/components/auth-provider";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { Analytics } from "@vercel/analytics/next";
+import { ThemeProvider } from "@/components/theme-provider";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://notebookscuola.it"),
@@ -33,6 +34,8 @@ const websiteJsonLd = {
   url: "https://notebookscuola.it",
   description: "Scopri, cerca e condividi notebook di NotebookLM per scuola e università.",
 };
+
+const themeBootstrap = `(function () {\n  try {\n    var saved = localStorage.getItem("notebookscuola-theme-v1");\n    var mode = saved === "light" || saved === "dark" || saved === "system" ? saved : "system";\n    var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;\n    var resolved = mode === "system" ? (prefersDark ? "dark" : "light") : mode;\n    document.documentElement.dataset.theme = resolved;\n    document.documentElement.style.colorScheme = resolved;\n  } catch (error) {\n    document.documentElement.dataset.theme = "light";\n  }\n})();`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
