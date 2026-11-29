@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/termini" },
 };
 
-const updatedAt = "28 novembre 2026";
+const updatedAt = "29 novembre 2026";
 
 export default function TermsPage() {
   return (
@@ -64,11 +64,11 @@ export default function TermsPage() {
 
           <h2>5. Suggerimenti generati con l’intelligenza artificiale</h2>
           <p>
-            Se l’utente autorizza la funzione, Notebook Scuola può inviare a Gemini il titolo del notebook e i metadati delle fonti (nome, tipo e stato) per ricevere suggerimenti su materia, livello, argomento, descrizione e tag. La funzione, secondo l’integrazione attuale, non legge né invia a Gemini il testo integrale delle fonti, le conversazioni o gli artefatti di NotebookLM. I suggerimenti possono essere incompleti o inesatti: l’utente deve verificarli e correggerli prima della pubblicazione. L’utente rimane responsabile dei contenuti che decide di pubblicare.
+            La compilazione automatica dei campi di una scheda è una funzione facoltativa e separata. Quando sarà abilitata dal Gestore e soltanto dopo una scelta esplicita dell’utente, Notebook Scuola potrà inviare ad Anthropic, tramite Claude API, il titolo del notebook e fino a 100 voci di metadati delle fonti (nome visualizzato, tipo e stato) per ricevere suggerimenti su materia, livello, argomento, descrizione, tag e categorie di contenuto. Non vengono inviati i testi integrali delle fonti, le conversazioni o gli artefatti generati da NotebookLM. Le richieste sono configurate per l’inferenza su infrastruttura negli Stati Uniti; le informazioni sulla conservazione e sui trasferimenti sono riportate nell’informativa privacy. Finché la funzione non sarà esplicitamente abilitata, la compilazione resta manuale e nessun dato viene inviato ad Anthropic tramite questa funzione. I suggerimenti, quando disponibili, possono essere incompleti o inesatti: l’utente deve verificarli e correggerli prima della pubblicazione. L’utente rimane responsabile dei contenuti che decide di pubblicare.
           </p>
           <h3>Assistente AI nell'area Studio</h3>
           <p>
-            L'assistente AI Studio è una funzione facoltativa e separata. Dopo il consenso specifico dell'utente o, per gli account registrati tramite autorizzazione parentale, dopo una distinta autorizzazione del genitore o tutore, Notebook Scuola può inviare a Groq la domanda, fino a 6 brevi estratti pertinenti dei file caricati e fino a 4 messaggi precedenti della conversazione. Il file originale completo non viene inviato nella richiesta AI. Il provider elabora le richieste con infrastruttura negli Stati Uniti; i dettagli sono descritti nell'<Link href="/privacy">Informativa privacy</Link>.
+            L'assistente AI Studio è una funzione facoltativa e separata, predisposta ma non attiva finché il Gestore non completa le verifiche contrattuali, privacy e di trasferimento e non la abilita esplicitamente. Quando sarà attivata, soltanto dopo il consenso specifico dell'utente o, per gli account registrati tramite autorizzazione parentale, dopo una distinta autorizzazione del genitore o tutore, Notebook Scuola potrà inviare ad Anthropic tramite Claude API la domanda, fino a 6 brevi estratti pertinenti dei file caricati (ciascuno limitato tecnicamente a 1.800 caratteri), i nomi dei file e i riferimenti alle pagine, e fino a 4 messaggi precedenti della conversazione (ciascuno limitato tecnicamente a 2.600 caratteri). Il file originale completo non viene inviato. Per i controlli automatici di sicurezza, la domanda e la bozza della risposta vengono inoltre sottoposte separatamente a classificazione tramite lo stesso provider. Le richieste sono configurate per l'inferenza su infrastruttura negli Stati Uniti; i dettagli sono descritti nell'<Link href="/privacy">Informativa privacy</Link>.
           </p>
           <p>
             Le risposte AI sono generate automaticamente, possono contenere errori, omissioni, riferimenti incompleti o calcoli sbagliati e non costituiscono consulenza professionale né una valutazione scolastica. L'utente deve verificare le risposte confrontandole con le fonti e con il docente, soprattutto prima di utilizzarle in compiti, verifiche o decisioni importanti. Non è consentito caricare materiali che l'utente non ha diritto di trattare o condividere, né dati personali o documenti riservati di altre persone, in particolare di minori. Il consenso è facoltativo e può essere revocato; in assenza di consenso o dopo la revoca, l'assistente non può essere utilizzato.
