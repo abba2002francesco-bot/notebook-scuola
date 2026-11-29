@@ -27,6 +27,7 @@ export async function POST(request: NextRequest) {
     if (!userId) return NextResponse.json({ error: "Accedi nuovamente a Notebook Scuola e riprova." }, { status: 401 });
 
     const body = await request.json().catch(() => null) as { url?: string; selectedNotebookName?: string; generateAi?: boolean } | null;
+    const generateAiRequested = body?.generateAi === true && process.env.ANTHROPIC_SUGGESTIONS_ENABLED === "true";
     const link = String(body?.url || "").trim();
     if (!isAllowedNotebookLmUrl(link)) {
       return NextResponse.json({ error: "Incolla un link HTTPS di notebooklm.google.com o notebooklm.link.google." }, { status: 400 });
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest) {
 
     // Protegge la chiave Anthropic condivisa: ogni account può richiedere al massimo
     // 10 generazioni AI all'ora. La lettura dei metadati senza AI resta disponibile.
-    if (body?.generateAi === true) {
+    if (generateAiRequested) {
       const admin = createSupabaseAdmin();
       const { data: aiAllowed, error: aiRateLimitError } = await admin.rpc(
         "take_registration_rate_limit",
@@ -98,7 +99,7 @@ export async function POST(request: NextRequest) {
 
     let suggestions = null;
     let aiWarning: string | null = null;
-    if (body?.generateAi === true) {
+    if (generateAiRequested) {
       try {
         suggestions = await generateNotebookSuggestions({
           title: selected.displayName || "Notebook senza titolo",
@@ -107,7 +108,7 @@ export async function POST(request: NextRequest) {
           levels: LEVELS,
           contentTypes: CONTENT_TYPES,
         });
-        if (!suggestions) aiWarning = "Titolo e fonti letti correttamente. Per attivare i suggerimenti AI aggiungi ANTHROPIC_API_KEY su Vercel.";
+        if (!suggestions) aiWarning = "I suggerimenti AI sono temporaneamente disattivati durante la verifica contrattuale e privacy. Titolo e metadati sono stati letti da Google; puoi compilare manualmente i campi. Nessun dato è stato inviato ad Anthropic.";
       } catch (aiError) {
         const detail = aiError instanceof Error ? aiError.message : "Errore Claude non identificato.";
         console.error("[Notebook inspection] Claude suggestions failed", {
@@ -116,7 +117,7 @@ export async function POST(request: NextRequest) {
         aiWarning = `Claude non ha generato i suggerimenti. Dettaglio: ${detail.slice(0, 300)}`;
       }
     } else {
-      aiWarning = "Titolo e numero delle fonti letti. Per ricevere i suggerimenti descrittivi AI, seleziona prima l'autorizzazione ai suggerimenti AI.";
+      aiWarning = "Titolo e metadati letti da Google. I suggerimenti AI sono temporaneamente disattivati durante la verifica contrattuale e privacy; puoi compilare manualmente i campi. Nessun dato è stato inviato ad Anthropic.";
     }
 
     return NextResponse.json({
