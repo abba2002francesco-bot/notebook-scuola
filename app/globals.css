@@ -3480,3 +3480,29 @@ html[data-theme="dark"] .theme-toggle {
     transition: background-color .18s ease, color .18s ease, border-color .18s ease;
   }
 }
+
+
+/* Piccoli controlli Studio che richiedono un contrasto dedicato in modalità scura */
+html[data-theme="dark"] .studio-source-checkmark {
+  background: var(--surface-soft);
+  border-color: var(--line);
+}
+html[data-theme="dark"] .studio-suggested-prompts > div > span {
+  background: var(--surface-soft);
+  border-color: var(--line);
+  color: var(--muted);
+}
+html[data-theme="dark"] .studio-source-delete:hover {
+  background: #3b2029;
+  color: #ffb6bf;
+}
+html[data-theme="dark"] .studio-chat-delete-button {
+  background: #33232d;
+  border-color: #66313e;
+  color: #ffb6bf;
+}
+html[data-theme="dark"] .studio-chat-delete-button:hover {
+  background: #432630;
+  border-color: #82404c;
+  color: #ffd2d7;
+}
