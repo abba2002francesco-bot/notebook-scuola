@@ -10,6 +10,8 @@ import {
   Compass,
   Library,
   ShieldCheck,
+  Moon,
+  Sun,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
