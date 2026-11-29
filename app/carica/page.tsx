@@ -8,6 +8,8 @@ import { useAuth } from "@/components/auth-provider";
 import { isNotebookLmUrl, supabase } from "@/lib/supabase";
 import { CONTENT_TYPES, LEVELS, SUBJECTS } from "@/lib/types";
 
+const SUGGESTIONS_ENABLED = process.env.NEXT_PUBLIC_ANTHROPIC_SUGGESTIONS_ENABLED === "true";
+
 type GoogleCandidate = { name: string; displayName: string; createTime: string | null };
 type SourcePreview = { displayName: string; mimeType: string; state: string };
 type InspectResponse = {
@@ -122,7 +124,7 @@ export default function UploadPage() {
       const response = await fetch("/api/notebooklm/inspect", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ url: form.url.trim(), generateAi: aiConsent, ...(selectedNotebookName ? { selectedNotebookName } : {}) }),
+        body: JSON.stringify({ url: form.url.trim(), generateAi: aiConsent && SUGGESTIONS_ENABLED, ...(selectedNotebookName ? { selectedNotebookName } : {}) }),
         cache: "no-store",
       });
       const data = await response.json().catch(() => ({})) as InspectResponse;
@@ -210,7 +212,7 @@ export default function UploadPage() {
     <div className="container page">
       <div className="breadcrumb"><Link href="/">Esplora</Link><span>›</span><span>Condividi un notebook</span></div>
       <div className="panel form-panel">
-        <div className="form-heading"><span className="eyebrow"><UploadCloud size={14} /> Condividi con la community</span><h1>Pubblica il tuo notebook</h1><p>Incolla il link pubblico. Google legge il titolo e l'elenco delle fonti; con il tuo consenso, Claude propone materia, argomento, descrizione, tag e possibili categorie per “Che cosa contiene?”, da verificare prima della pubblicazione.</p></div>
+        <div className="form-heading"><span className="eyebrow"><UploadCloud size={14} /> Condividi con la community</span><h1>Pubblica il tuo notebook</h1><p>Incolla il link pubblico. Google legge il titolo e l'elenco delle fonti. I suggerimenti automatici sono temporaneamente sospesi durante la verifica contrattuale e privacy; puoi comunque compilare e pubblicare manualmente la scheda.</p></div>
 
         <form onSubmit={submit}>
           <div className="field full"><label htmlFor="url"><Link2 size={14} style={{ verticalAlign: "-2px", marginRight: 5 }} />Link pubblico NotebookLM *</label><input id="url" type="url" required placeholder="https://notebooklm.link.google/…" value={form.url} onChange={(event) => update("url", event.target.value)} /><small>In NotebookLM abilita l'accesso pubblico prima di copiare il link.</small></div>
@@ -222,10 +224,16 @@ export default function UploadPage() {
           </div>
           <p style={{ margin: "9px 0 12px", lineHeight: 1.55 }}>L'accesso richiesto è di sola lettura. Il sito non può modificare o cancellare i tuoi notebook Google. Puoi scollegare l'account quando vuoi.</p>
           <p style={{ margin: "0 0 12px", lineHeight: 1.55 }}>Durante la Public Preview della Gemini Notebook API sono supportati soltanto gli account Google personali, non gli account Google Workspace scolastici. È inoltre necessario aver già aperto almeno una volta Gemini Notebook/NotebookLM con lo stesso account Google. Prima di collegare Google, leggi l'<Link href="/privacy" style={{ color: "var(--accent)", fontWeight: 700 }}>informativa privacy</Link>.</p>
-          <label className="check-chip" style={{ alignItems: "flex-start", lineHeight: 1.5, marginBottom: 12 }}>
-            <input type="checkbox" checked={aiConsent} onChange={(event) => setAiConsent(event.target.checked)} />
-            <span>Autorizzo l'invio ad Anthropic, tramite Claude API, del titolo e dei nomi, tipi e stati delle fonti per suggerire materia, argomento, descrizione, tag e categorie per “Che cosa contiene?”. I testi integrali dei documenti e gli artefatti generati nel pannello Studio non vengono letti né inviati. Le richieste sono configurate per eseguire l'inferenza su infrastruttura negli Stati Uniti. La localizzazione dei dati conservati nel workspace Anthropic è una configurazione separata che il gestore deve verificare prima dell'attivazione. Anthropic dichiara che i contenuti delle richieste Messages API non sono conservati per impostazione predefinita quando la funzionalità non richiede archiviazione; contenuti segnalati dai sistemi di sicurezza possono essere conservati fino a 2 anni, mentre i contenuti conservati seguono la policy standard di cancellazione (entro 30 giorni quando applicabile). Non inserire dati personali o riservati.</span>
-          </label>
+          {SUGGESTIONS_ENABLED ? (
+            <label className="check-chip" style={{ alignItems: "flex-start", lineHeight: 1.5, marginBottom: 12 }}>
+              <input type="checkbox" checked={aiConsent} onChange={(event) => setAiConsent(event.target.checked)} />
+              <span>Autorizzo facoltativamente l'invio ad Anthropic, tramite Claude API, del titolo del notebook e fino a 100 voci di metadati delle fonti (nome, tipo e stato) per suggerire materia, argomento, descrizione, tag e categorie per “Che cosa contiene?”. Non vengono inviati i testi integrali dei documenti, le conversazioni o gli artefatti di NotebookLM. Le richieste sono configurate per l'inferenza negli Stati Uniti. Secondo la policy commerciale Anthropic, input e output API sono normalmente eliminati entro 30 giorni; in caso di segnalazione Trust & Safety possono essere conservati fino a 2 anni e i punteggi di classificazione fino a 7 anni, oltre alle eccezioni per obblighi di legge e applicazione della Usage Policy. Notebook Scuola non dispone di un accordo ZDR. Non inserire dati personali o riservati.</span>
+            </label>
+          ) : (
+            <div className="alert" role="status" style={{ marginBottom: 12 }}>
+              I suggerimenti AI sono temporaneamente disattivati mentre completiamo la verifica contrattuale e privacy. Puoi leggere titolo e metadati da Google e compilare manualmente la scheda. Nessun dato viene inviato ad Anthropic da questa funzione.
+            </div>
+          )}
           <div className="form-actions" style={{ marginTop: 0 }}>
             {!googleConnected ? <button type="button" className="button button-secondary" onClick={connectGoogle} disabled={googleBusy || googleStatusLoading}>{googleBusy ? <LoaderCircle size={15} /> : <Link2 size={15} />}Collega account Google</button> : <button type="button" className="button button-secondary" onClick={disconnectGoogle} disabled={googleBusy}><LogOut size={15} />Scollega Google</button>}
             <button type="button" className="button button-primary" onClick={() => void inspectNotebook()} disabled={!googleConnected || googleBusy || !form.url.trim()}>{googleBusy ? <LoaderCircle size={15} /> : <WandSparkles size={15} />}Leggi e compila i campi</button>
@@ -234,7 +242,7 @@ export default function UploadPage() {
           {googleMessage && <div className="alert alert-success" style={{ marginBottom: 0 }} role="status">{googleMessage}</div>}
           {googleError && <div className="alert alert-error" style={{ marginBottom: 0 }} role="alert">{googleError}</div>}
           {sourcePreview.length > 0 && <details style={{ marginTop: 12 }}><summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 700 }}>Visualizza le {sourcePreview.length} fonti lette</summary><ul style={{ margin: "10px 0 0", paddingLeft: 20, fontSize: 12, lineHeight: 1.7 }}>{sourcePreview.map((source, index) => <li key={`${source.displayName}-${index}`}>{source.displayName} <span style={{ color: "var(--muted)" }}>({source.mimeType}, {source.state})</span></li>)}</ul></details>}
-          <small style={{ display: "block", marginTop: 10, lineHeight: 1.5 }}>Il numero di fonti e il titolo vengono letti da Google. Con il consenso AI, Claude usa i metadati della lista delle fonti per suggerire anche le categorie; non legge il testo integrale dei documenti e non può verificare gli artefatti prodotti da NotebookLM Studio. Puoi lasciare deselezionata l'autorizzazione AI e compilare i campi a mano.</small>
+          <small style={{ display: "block", marginTop: 10, lineHeight: 1.5 }}>Il numero di fonti e il titolo vengono letti da Google. I campi restanti possono essere compilati e modificati manualmente; le categorie “Che cosa contiene?” devono riflettere soltanto i contenuti effettivamente verificati.</small>
         </section>
           <div className="field full"><label htmlFor="title">Titolo del notebook *</label><input id="title" required minLength={4} maxLength={100} placeholder="Es. Rivoluzione francese — ripasso completo" value={form.title} onChange={(event) => update("title", event.target.value)} /></div>
           <div className="form-grid">
