@@ -11,6 +11,8 @@ Sito community per scoprire e condividere link pubblici a notebook NotebookLM. I
 - Preferiti personali, voto «Utile», commenti e segnalazioni.
 - Modifica ed eliminazione dei propri notebook.
 - Impostazioni profilo per nome visualizzato, nome utente univoco, cambio email e password.
+- Preferenza di visualizzazione chiara, scura o automatica, memorizzata sul dispositivo, con comando rapido nell'intestazione.
+- Area Studio indipendente con workspace privati, caricamento di PDF/DOCX/PPTX, appunti, conversazioni e riferimenti alle fonti.
 - Statistiche visite e visualizzazioni tramite Vercel Web Analytics.
 - Regole di community e protezione dati tramite Row Level Security (RLS) di Supabase.
 
@@ -152,6 +154,14 @@ Questa è una prima versione funzionante del prodotto, non una piattaforma già 
 - **Email:** per un uso pubblico più ampio configura un SMTP personalizzato per i messaggi di conferma e recupero password.
 - **Aspetti legali:** prima di invitare il pubblico, aggiungi una vera informativa privacy GDPR, la gestione dei cookie se usi strumenti non essenziali, termini del servizio, contatto per richieste di rimozione e informazioni sul titolare del sito. Non ho inserito dati personali o riferimenti legali inventati.
 - **Minori:** il pubblico scolastico può includere minorenni. Evita nomi precisi delle scuole, dati personali e immagini identificabili; valuta con un professionista gli adempimenti applicabili prima di renderlo un servizio aperto ai minori.
+
+## Stato delle funzioni AI
+
+L'integrazione dell'assistente Studio è predisposta con Anthropic/Claude, ma **rimane disattivata** finché non vengono completate le verifiche contrattuali, privacy e sui trasferimenti internazionali. In ambiente DEV i gate `STUDY_AI_ENABLED` e `STUDY_AI_DATA_PROCESSING_APPROVED` devono rimanere `false` fino a un'approvazione documentata.
+
+Anche i suggerimenti AI per la pubblicazione delle schede sono disattivati per impostazione predefinita. Il backend richiede `ANTHROPIC_SUGGESTIONS_ENABLED=true` e la UI richiede separatamente `NEXT_PUBLIC_ANTHROPIC_SUGGESTIONS_ENABLED=true`. **Non impostare queste variabili a `true`** finché non è stata implementata e testata la registrazione persistente del consenso lato server, compresi revoca e percorso genitoriale quando necessario.
+
+La bozza di valutazione tecnica e dei trasferimenti è in `docs/privacy/studio-ai-dpia-tia-working-draft.md`; è un documento di lavoro e non una DPIA/TIA approvata.
 
 ## Costi e limiti dei piani gratuiti
 
