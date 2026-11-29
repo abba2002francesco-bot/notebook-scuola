@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
-import { ArrowLeft, AtSign, KeyRound, Mail, Save, ShieldCheck, UserRound } from "lucide-react";
+import { ArrowLeft, AtSign, KeyRound, Mail, Palette, Save, ShieldCheck, UserRound } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { supabase } from "@/lib/supabase";
+import { useTheme, type ThemeMode } from "@/components/theme-provider";
 
 type ProfileRow = { display_name: string; username: string };
 
 export default function ProfileSettingsPage() {
   const { user, loading: authLoading, updateDisplayName } = useAuth();
+  const { theme, setTheme } = useTheme();
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
@@ -191,6 +193,25 @@ export default function ProfileSettingsPage() {
         <h1>Impostazioni del profilo</h1>
         <p>Gestisci il nome che vedono gli altri e le credenziali private del tuo account.</p>
       </div>
+
+
+      <section className="panel profile-settings-card appearance-settings-card" aria-labelledby="appearance-settings-title">
+        <h2 id="appearance-settings-title"><Palette size={18} /> Aspetto del sito</h2>
+        <p>Scegli come visualizzare Notebook Scuola. La preferenza si applica anche all'area Studio e viene ricordata su questo dispositivo.</p>
+        <div className="field appearance-theme-field">
+          <label htmlFor="theme-mode">Modalità di visualizzazione</label>
+          <select
+            id="theme-mode"
+            value={theme}
+            onChange={(event) => setTheme(event.target.value as ThemeMode)}
+          >
+            <option value="system">Automatica (segue il dispositivo)</option>
+            <option value="light">Chiara</option>
+            <option value="dark">Scura</option>
+          </select>
+          <small>Con “Automatica”, il tema cambia in base alle impostazioni di aspetto del tuo dispositivo.</small>
+        </div>
+      </section>
 
       <div className="profile-settings-grid">
         <section className="panel profile-settings-card">
