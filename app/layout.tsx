@@ -5,6 +5,7 @@ import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { Analytics } from "@vercel/analytics/next";
 import { ThemeProvider } from "@/components/theme-provider";
+import { ThemeProvider } from "@/components/theme-provider";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://notebookscuola.it"),
@@ -35,22 +36,38 @@ const websiteJsonLd = {
   description: "Scopri, cerca e condividi notebook di NotebookLM per scuola e università.",
 };
 
-const themeBootstrap = `(function () {\n  try {\n    var saved = localStorage.getItem("notebookscuola-theme-v1");\n    var mode = saved === "light" || saved === "dark" || saved === "system" ? saved : "system";\n    var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;\n    var resolved = mode === "system" ? (prefersDark ? "dark" : "light") : mode;\n    document.documentElement.dataset.theme = resolved;\n    document.documentElement.style.colorScheme = resolved;\n  } catch (error) {\n    document.documentElement.dataset.theme = "light";\n  }\n})();`;
+const themeBootstrap = `(function () {
+  try {
+    var saved = localStorage.getItem("notebookscuola-theme-v1");
+    var mode = saved === "light" || saved === "dark" || saved === "system" ? saved : "system";
+    var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var resolved = mode === "system" ? (prefersDark ? "dark" : "light") : mode;
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.style.colorScheme = resolved;
+  } catch (error) {
+    document.documentElement.dataset.theme = "light";
+  }
+})();`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="it">
+    <html lang="it" suppressHydrationWarning>
+      <head>
+        <script id="theme-bootstrap" dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
+      </head>
       <body>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd).replace(/</g, "\\u003c") }}
         />
-        <AuthProvider>
-          <Header />
-          <main>{children}</main>
-          <Footer />
-          <Analytics />
-        </AuthProvider>
+        <ThemeProvider>
+          <AuthProvider>
+            <Header />
+            <main>{children}</main>
+            <Footer />
+            <Analytics />
+          </AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );
