@@ -276,3 +276,52 @@ La pipeline introduce una fase deterministica tra estrazione e embedding:
 6. Gli embedding restano \`NULL\` e la ricerca vettoriale li esclude finché il provider non sarà scelto e configurato. La segmentazione non effettua chiamate AI e non genera costi per token.
 
 La UI mostra il numero di segmenti e permette di rigenerarli. Test di database in transazione: RPC testata su una fonte sintetica, due segmenti persistiti correttamente, metadati embedding nulli e rollback verificato. Rimane il test reale dall'anteprima sulla fonte PDF già caricata.
+
+
+---
+
+## Stato dell'implementazione — 29 novembre 2026
+
+Questa sezione prevale sulle ipotesi e sui candidati iniziali riportati nelle sezioni precedenti quando descrive la configurazione effettivamente scelta nel ramo di lavoro. Le note storiche sui candidati Mistral/Gemini documentano la valutazione iniziale, non la configurazione corrente.
+
+### Ambiente
+
+- Ramo GitHub: `feature/independent-study-workspace`.
+- Ambiente Vercel: Preview, progetto `free-notebook`; nessuna modifica a `main` o al deployment Production.
+- Supabase dati Studio DEV: `notebook-scuola-ai-dev`, regione `eu-west-1`, stato `ACTIVE_HEALTHY`.
+- Edge Function `study-api`: attiva, versione 31 al momento dell'ultima verifica.
+- Auth primaria: il progetto Supabase principale, riutilizzato per identificare gli utenti; il progetto DEV conserva i dati separati di Studio.
+
+### Provider AI effettivo e stato dei gate
+
+Il provider predisposto per il tutor Studio è Anthropic Claude Haiku 5.5 con inferenza `inference_geo: "us"`. Le richieste di moderazione dell'input e della bozza di risposta sono anch'esse inviate ad Anthropic, in modo separato dalla generazione. I prompt di generazione includono la domanda, fino a sei estratti recuperati (massimo 1.800 caratteri ciascuno), riferimenti a file/pagine e fino a quattro messaggi precedenti (massimo 2.600 caratteri ciascuno); il file originale completo non viene inviato.
+
+Studio deve restare disattivato nel progetto DEV finché non vengono approvati i gate `STUDY_AI_ENABLED` e `STUDY_AI_DATA_PROCESSING_APPROVED`. Il backend richiede anche provider, chiave, versione retention accettata e consenso applicabile. La chiave API è un segreto e non va mai riportata nei log, nel repository o in chat. La sola presenza della chiave non abilita la funzione.
+
+Il progetto ha anche un'altra funzione distinta che può inviare ad Anthropic il titolo NotebookLM e fino a 100 record di metadati delle fonti per compilare una scheda pubblica. Questa funzione ora ha un interruttore server-side default-deny `ANTHROPIC_SUGGESTIONS_ENABLED` e un interruttore UI separato `NEXT_PUBLIC_ANTHROPIC_SUGGESTIONS_ENABLED`; entrambi non sono abilitati nell'ambiente Preview. La chiave `ANTHROPIC_API_KEY` presente in Preview non è sufficiente a invocare Claude.
+
+**Vincolo per la futura riattivazione:** il consenso dei suggerimenti è al momento rappresentato solo da una checkbox client. La tabella di consenso test presente nel database DEV riguarda esclusivamente la preview dell'assistente Studio e non sostituisce un consenso persistente per la funzione di pubblicazione. Prima di abilitare i suggerimenti occorre implementare un endpoint server-side e una registrazione di consenso versionata con revoca, prova temporale e gestione dei minori; la route che invia dati ad Anthropic dovrà verificare quella prova.
+
+### Salvaguardie Studio implementate
+
+- Controllo dell'utente tramite `auth.getUser(token)` sul progetto Auth principale anche se `verify_jwt=false` sulla Edge Function; l'UUID è ricavato dal token verificato, non accettato come dato attendibile dal browser.
+- Controlli di proprietà per workspace, conversazioni, fonti e file; accesso ai dati del progetto isolato tramite backend e service role.
+- Consenso AI distinto dalla registrazione; in Preview il tester deve anche essere presente nella allow-list server-side degli account adulti autorizzati.
+- Limiti d'uso e classificazione di sicurezza prima e dopo la generazione; fail-closed in caso di moderazione non disponibile.
+- Eventi di sicurezza senza corpo dei prompt o delle risposte; log e segnalazioni sono separati dai contenuti privati.
+- Lo stato del database DEV all'ultima verifica non includeva messaggi AI né usage events. Esistono workspace, fonti e conversazioni di prova già presenti: non eliminarli durante i test successivi.
+
+### Tema e accessibilità
+
+La UI supporta tema `light`, `dark` e `system`. La scelta viene conservata nel browser con la chiave localStorage versionata `notebookscuola-theme-v1`; il tema automatico segue `prefers-color-scheme`. La selezione è disponibile in Profilo → Aspetto del sito e tramite il pulsante luna/sole nell'intestazione. La preferenza non viene sincronizzata fra dispositivi o account.
+
+### Verifiche ancora aperte
+
+1. Test end-to-end autenticato di creazione workspace, caricamento di un documento sintetico, estrazione, ricerca, citazioni, note e cancellazione, usando esclusivamente la Preview e senza attivare Claude.
+2. Test negativo di isolamento fra due account diversi per workspace, file, fonti, conversazioni e messaggi.
+3. Prove di revoca e scadenza del consenso Studio e percorso separato per l'autorizzazione genitoriale.
+4. Implementazione del consenso server-side persistente per i suggerimenti di pubblicazione prima di abilitarli.
+5. Conclusione della verifica Commercial Terms, DPA, SCC, controparte e trasferimenti Anthropic; la richiesta al supporto è in attesa di risposta.
+6. Completamento dello screening DPIA/TIA e della verifica di conservazione per ogni tabella e bucket.
+7. Test visuale del tema su mobile, desktop, area Studio, modali, form e stati di errore.
+8. Solo dopo le verifiche e un'approvazione esplicita, pianificare separatamente un eventuale rilascio Production.
