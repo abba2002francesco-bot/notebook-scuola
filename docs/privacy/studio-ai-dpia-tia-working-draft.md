@@ -22,7 +22,7 @@ Le funzioni AI sono facoltative e devono rimanere separate dalla possibilità di
 
 ## 2. Ruoli e soggetti
 
-**Titolare previsto:** gestore persona fisica di Notebook Scuola, residente in Italia. I dati contrattuali definitivi dell'organizzazione Anthropic e la possibilità di stipulare i Commercial Terms come persona fisica senza Partita IVA sono in attesa di conferma scritta di Anthropic.
+**Titolare previsto:** gestore persona fisica di Notebook Scuola, residente in Italia. Il 29 novembre 2026 Anthropic Support ha risposto che la documentazione commerciale consultata non indica Partita IVA o registrazione societaria come requisito e che non affronta specificamente il caso di persone fisiche senza Partita IVA. La pagina ufficiale Anthropic “Can I use the Claude API for individual use?” (16 marzo 2026) chiarisce che individui e hobbisti sono ammessi all'uso della Claude API, ma che i Commercial Terms si applicano comunque, a prescindere dal fatto che il cliente sia una persona fisica o una società. Pertanto l'uso individuale è ammesso in linea generale; non va inventata un'organizzazione né indicata una Partita IVA inesistente. Il Titolare deve inserire i propri dati reali di persona fisica e conservare la prova dell'accettazione dei Commercial Terms nella Console. La risposta di supporto non costituisce una consulenza fiscale né un parere sulla qualificazione giuridica o fiscale di Notebook Scuola.
 
 **Fornitori tecnici osservati:**
 - Supabase: autenticazione, database e storage privato; il progetto DEV di Studio risiede in eu-west-1 (Irlanda).
@@ -80,7 +80,7 @@ Non vengono inviati i testi integrali delle fonti, la cronologia conversazionale
 - Non presumere che una decisione di adeguatezza o il Data Privacy Framework si applichino alla specifica entità contrattuale senza verificarne l'identità e la partecipazione.
 - Se si usano le SCC, completare una Transfer Impact Assessment: mappatura dei dati, paesi e destinatari, legge applicabile, accessi governativi, misure supplementari tecniche/organizzative/contrattuali e valutazione di efficacia.
 
-**Documenti Anthropic da ottenere e archiviare:** conferma dell'ammissibilità contrattuale del cliente individuale italiano senza Partita IVA; Commercial Terms applicabili e prova dell'accettazione; entità controparte; DPA e SCC applicabili; sub-responsabili; Workspace Geo assegnata; istruzioni sui trasferimenti e misure supplementari. È stata inviata una richiesta a support@anthropic.com il 29 novembre 2026; la risposta è in attesa.
+**Documenti Anthropic da ottenere e archiviare:** Commercial Terms effettivamente mostrati e prova della loro accettazione nella Console; entità controparte; versione del DPA e delle SCC incorporate; sub-responsabili; Workspace Geo assegnata; istruzioni sui trasferimenti e misure supplementari. Il 29 novembre 2026 Anthropic Support ha confermato per iscritto che il DPA con SCC è incorporato automaticamente nei Commercial Terms e che non esiste un passaggio di firma separato: accettando i Commercial Terms si accetta anche il DPA. Le SCC comprendono il Modulo Due (controller-to-processor) e il Modulo Tre (processor-to-processor), secondo il ruolo effettivo e la fattispecie di trasferimento. La conferma non sostituisce la verifica dell'identità della controparte, dei termini effettivamente accettati, della TIA e delle misure supplementari.
 
 ## 5. Conservazione
 
@@ -107,6 +107,10 @@ Misure tecniche già presenti nel codice osservato:
 
 Limiti e rischi residui:
 - la data di nascita è autodichiarata e la verifica email dimostra il controllo della casella, non l'età;
+- Anthropic Support ha comunicato il 29 novembre 2026 che per prodotti con interazione diretta da parte di minori (under 18) si devono seguire le sue linee guida per le organizzazioni che servono minori. La guida indica sistemi di age verification, moderazione/filtraggio, monitoraggio/segnalazione, risorse educative e divulgazione del fatto che si interagisce con un'AI; Anthropic può svolgere audit e può sospendere l'accesso in caso di mancata adozione delle misure richieste o violazioni ricorrenti;
+- il sistema attuale di registrazione usa una data di nascita dichiarata e verifica l'email, ma non costituisce un sistema di age assurance sufficiente a dimostrare l'età. Prima di permettere ai minori di interagire direttamente con Claude, il Titolare deve selezionare e implementare un sistema proporzionato e documentato di verifica/assicurazione dell'età oppure escludere temporaneamente i minori dalla funzione AI pubblica. Il semplice consenso genitoriale per l'under 14 non risolve da solo la verifica dell'età;
+- il codice Studio contiene un prompt dedicato agli studenti minorenni, controlli automatici su domanda e bozza di risposta, fail-closed in caso di indisponibilità e indicazioni a rivolgersi a un adulto di fiducia e al 114/112 nei casi di pericolo. Questi controlli sono parte del programma di sicurezza, ma non sostituiscono age assurance, procedure operative o revisione umana;
+- il disclosure AI è visibile in modo persistente nell'intestazione della chat e sarà esplicitato ancora meglio nel testo dell'interfaccia; deve restare visibile anche quando si riaprono conversazioni esistenti;
 - i filtri automatici non sono infallibili e possono avere falsi positivi o negativi;
 - gli studenti potrebbero caricare documenti con dati personali, voti, informazioni sulla salute o dati di terzi;
 - la risposta AI può essere inesatta o non adeguata e deve essere verificata;
@@ -135,22 +139,24 @@ Per ogni finalità vanno individuati e documentati base giuridica, necessità, p
 ## 9. Gate di attivazione
 
 Le seguenti condizioni devono essere soddisfatte prima di abilitare qualsiasi chiamata Anthropic proveniente dal sito:
-1. risposta scritta Anthropic sull'ammissibilità dell'organizzazione individuale senza Partita IVA;
-2. verifica dei Commercial Terms applicabili, della controparte contrattuale, DPA e SCC;
+1. accettazione e archiviazione della prova dei Commercial Terms nella Console Anthropic da parte del Titolare persona fisica; la documentazione ufficiale ammette l'uso individuale dell'API senza richiedere che il cliente sia una società;
+2. verifica della controparte contrattuale, della versione dei Commercial Terms, del DPA/SCC incorporato e dei sub-responsabili;
 3. TIA/documentazione dei trasferimenti e misure supplementari, con Workspace Geo effettiva verificata;
 4. valutazione DPIA screening e, se necessario, DPIA completa;
 5. basi giuridiche, consensi, informative, conservazione e gestione diritti confermati;
-6. revisione del percorso minori, delle restrizioni d'età e del contenuto dei documenti caricabili;
+6. implementazione e test di un sistema documentato di age assurance per utenti minorenni oppure esclusione dei minorenni dall'interazione diretta con Claude fino a tale implementazione; revisione del percorso genitoriale, del contenuto dei documenti caricabili e delle procedure di safeguarding;
 7. test di sicurezza e privacy su account adulti autorizzati e contenuti sintetici;
 8. implementazione e test di un consenso persistente lato server per i suggerimenti di pubblicazione, con revoca e gestione dei minori;
 9. approvazione operativa separata per Studio e per i suggerimenti pubblicazione.
 
-**Stato operativo al 29 novembre 2026:** AI Studio disattivata tramite `STUDY_AI_ENABLED=false` e `STUDY_AI_DATA_PROCESSING_APPROVED=false` nel progetto DEV secondo l'impostazione comunicata dal gestore. La funzione dei suggerimenti è bloccata dal nuovo gate server-side default-deny. Nessuna di queste misure modifica il sito Production. La riattivazione non deve avvenire automaticamente alla ricezione della risposta Anthropic: i gate devono essere riesaminati uno per uno.
+**Stato operativo al 29 novembre 2026:** AI Studio disattivata tramite `STUDY_AI_ENABLED=false` e `STUDY_AI_DATA_PROCESSING_APPROVED=false` nel progetto DEV secondo l'impostazione comunicata dal gestore. La funzione dei suggerimenti è bloccata dal nuovo gate server-side default-deny. Nessuna di queste misure modifica il sito Production. Anthropic Support ha risposto il 29 novembre 2026: uso individuale API ammesso in linea generale; Commercial Terms obbligatori anche per persone fisiche; DPA/SCC incorporato automaticamente all'accettazione dei Commercial Terms; per utenti minorenni, seguire le linee guida per organizzazioni che servono minori; ogni chatbot consumer-facing deve identificare l'interazione AI, almeno all'inizio della chat o nell'interfaccia. La disclosure è presente nell'interfaccia Studio ed è stata resa più esplicita nel branch. L'age assurance resta incompleta e costituisce un blocco all'uso pubblico di Claude da parte dei minori. La riattivazione non deve avvenire automaticamente a seguito della risposta Anthropic: i gate devono essere riesaminati uno per uno.
 
 ## 10. Evidenze da archiviare
 
-- Email inviata ad Anthropic Support il 29 novembre 2026 e risposta ricevuta.
-- Copia/versione dei Commercial Terms, del DPA e delle SCC effettivamente applicabili.
+- Email inviata ad Anthropic Support e risposta scritta ricevuta il 29 novembre 2026 (uso individuale, Commercial Terms, DPA/SCC, requisiti minori e disclosure AI).
+- Copia/versione dei Commercial Terms effettivamente accettati nella Console, con prova dell'accettazione e dell'identità della controparte.
+- Copia/versione del DPA e SCC incorporati, con conferma dei moduli applicabili e dei sub-responsabili.
+- Link e copie delle guide Anthropic: https://support.claude.com/en/articles/8987200-can-i-use-the-claude-api-for-individual-use ; https://privacy.claude.com/en/articles/7996862-how-do-i-view-and-sign-your-data-processing-addendum-dpa ; https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors ; https://support.claude.com/en/articles/15591275-child-safety-guidance-for-developers.
 - Prova di Workspace Geo e documentazione Data Residency.
 - Inventario dei sub-responsabili e contratti DPA di Supabase, Vercel, Resend e Google.
 - Versione dell'informativa privacy/termini e dei moduli di consenso effettivamente distribuiti.
