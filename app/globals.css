@@ -3506,3 +3506,10 @@ html[data-theme="dark"] .studio-chat-delete-button:hover {
   border-color: #82404c;
   color: #ffd2d7;
 }
+
+
+html[data-theme="dark"] .icon-button:hover:not(:disabled) {
+  background: #3b2029;
+  color: #ffb6bf;
+  border-color: #66313e;
+}
