@@ -110,6 +110,7 @@ type StudyAiConsent = {
   consent_version?: string;
   can_self_consent: boolean;
   can_attest_legacy?: boolean;
+  preview_tester_required?: boolean;
 };
 
 type StudyBookmark = {
@@ -1412,7 +1413,7 @@ export default function StudioClient() {
             >
               {previewTestMode && (
                 <p style={{ margin: "0 0 12px", lineHeight: 1.55, color: "var(--muted)" }}>
-                  <strong>Consenso di prova Preview:</strong> la scelta viene salvata soltanto nel database DEV e non modifica il consenso del sito pubblico. È disponibile solo per account con percorso 14+ verificato; non vengono inviate email ai genitori.
+                  <strong>Consenso di prova Preview:</strong> la scelta viene salvata soltanto nel database DEV e non modifica il consenso del sito pubblico. È riservata agli account adulti autorizzati dal gestore tramite una lista dedicata e con percorso 14+ verificato; non vengono inviate email ai genitori.
                 </p>
               )}
               {!consentMutationsEnabled && (
@@ -1424,7 +1425,9 @@ export default function StudioClient() {
                 <>
                   <strong>Consenso per l'assistente AI registrato</strong>
                   <p style={{ margin: "7px 0 10px", color: "var(--muted)", lineHeight: 1.6 }}>
-                    {aiConfigured
+                    {aiConsent.preview_tester_required
+                      ? "Il consenso resta registrato, ma questo account non è attualmente autorizzato alla prova. Puoi revocarlo qui."
+                      : aiConfigured
                       ? "Il consenso è valido e l'assistente è attivo. Puoi revocare il consenso in qualsiasi momento."
                       : "Il consenso è stato registrato, ma l'assistente resta disattivato finché il gestore non completa l'attivazione del servizio."}
                   </p>
@@ -1461,6 +1464,13 @@ export default function StudioClient() {
                   >
                     {aiConsentBusy ? "Registrazione…" : "Acconsento e attivo il consenso AI"}
                   </button>
+                </>
+              ) : aiConsent?.preview_tester_required && previewTestMode ? (
+                <>
+                  <strong>Accesso alla prova riservato agli account autorizzati</strong>
+                  <p style={{ margin: "7px 0 0", color: "var(--muted)", lineHeight: 1.6 }}>
+                    Per proteggere gli studenti, la chat AI della Preview è limitata a specifici account adulti autorizzati dal gestore. Il percorso di registrazione 14+ da solo non abilita l'accesso. Nessun messaggio viene inviato ad Anthropic da questo account.
+                  </p>
                 </>
               ) : aiConsent?.eligibility === "parental_consent" && previewTestMode ? (
                 <>
