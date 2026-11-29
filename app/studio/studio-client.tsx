@@ -1267,7 +1267,7 @@ export default function StudioClient() {
               <span className="studio-kicker">ASSISTENTE DI STUDIO</span>
               <h1>{activeConversation?.title || "Chat"}</h1>
               <p style={{ margin: "5px 0 0", color: "var(--muted)", fontSize: 12, lineHeight: 1.45 }}>
-                Assistente basato su intelligenza artificiale, non su un tutor umano. Le risposte possono contenere errori: verifica sempre con le fonti e con il docente.
+                <strong>Stai interagendo con un sistema di intelligenza artificiale (AI), non con una persona.</strong> Le risposte possono contenere errori o omissioni: verifica sempre con le fonti e con il docente. Questa informazione resta visibile durante tutta la chat.
               </p>
             </div>
             <span className={"studio-coming-status" + (aiReady ? " is-ready" : "")}>
@@ -1306,7 +1306,7 @@ export default function StudioClient() {
                   <article className={"studio-message-card " + (message.role === "user" ? "is-user" : "is-assistant")} key={message.id}>
                     <div className="studio-message-meta">
                       <div>
-                        <span className="studio-message-role">{message.role === "assistant" ? "Notebook Scuola" : "Tu"}</span>
+                        <span className="studio-message-role">{message.role === "assistant" ? "Notebook Scuola · AI" : "Tu"}</span>
                         <time dateTime={message.created_at}>{formatMessageDate(message.created_at)}</time>
                       </div>
                       {message.role === "assistant" && (
