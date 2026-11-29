@@ -245,6 +245,9 @@ export async function generateNotebookSuggestions(input: {
   levels: string[];
   contentTypes: string[];
 }) {
+  // Default deny: no source metadata is sent to Anthropic until the operator explicitly enables this feature.
+  if (process.env.ANTHROPIC_SUGGESTIONS_ENABLED !== "true") return null;
+
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return null;
 
