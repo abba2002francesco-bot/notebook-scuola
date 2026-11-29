@@ -13,10 +13,12 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
-import { supabase } from "@/lib/supabase";\nimport { useTheme } from "@/components/theme-provider";
+import { supabase } from "@/lib/supabase";
+import { useTheme } from "@/components/theme-provider";
 
 export function Header() {
-  const { user, displayName } = useAuth();\n  const { resolvedTheme, toggleTheme } = useTheme();
+  const { user, displayName } = useAuth();
+  const { resolvedTheme, toggleTheme } = useTheme();
   const [isAdmin, setIsAdmin] = useState(false);
   const userId = user?.id;
 
@@ -60,7 +62,17 @@ export function Header() {
           </span>
         </Link>
 
-        <nav className="nav-actions" aria-label="Navigazione principale">\n          <button\n            type="button"\n            className="button button-secondary theme-toggle"\n            onClick={toggleTheme}\n            aria-label={resolvedTheme === "dark" ? "Attiva il tema chiaro" : "Attiva il tema scuro"}\n            title={resolvedTheme === "dark" ? "Attiva il tema chiaro" : "Attiva il tema scuro"}\n            aria-pressed={resolvedTheme === "dark"}\n          >\n            {resolvedTheme === "dark" ? <Sun size={16} /> : <Moon size={16} />}\n          </button>
+        <nav className="nav-actions" aria-label="Navigazione principale">
+          <button
+            type="button"
+            className="button button-secondary theme-toggle"
+            onClick={toggleTheme}
+            aria-label={resolvedTheme === "dark" ? "Attiva il tema chiaro" : "Attiva il tema scuro"}
+            title={resolvedTheme === "dark" ? "Attiva il tema chiaro" : "Attiva il tema scuro"}
+            aria-pressed={resolvedTheme === "dark"}
+          >
+            {resolvedTheme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
           <a className="nav-link" href="/#risultati">
             <Compass size={15} /> Esplora
           </a>
