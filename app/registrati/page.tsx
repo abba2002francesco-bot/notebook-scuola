@@ -38,10 +38,9 @@ function ConsentRegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [birthDate, setBirthDate] = useState("");
-  const [guardianEmail, setGuardianEmail] = useState("");
   const [ageDeclarationAccepted, setAgeDeclarationAccepted] = useState(false);
   const [registrationTicket, setRegistrationTicket] = useState("");
-  const [invitationFlow, setInvitationFlow] = useState<"parent" | "age" | null>(null);
+  const [invitationFlow, setInvitationFlow] = useState<"age" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -52,7 +51,7 @@ function ConsentRegisterPage() {
     const invitedEmail = params.get("email") || "";
     const invitedName = params.get("name") || "";
     const flow = params.get("flow");
-    if (ticket && invitedEmail && (flow === "parent" || flow === "age")) {
+    if (ticket && invitedEmail && flow === "age") {
       setRegistrationTicket(ticket);
       setInvitationFlow(flow);
       setEmail(invitedEmail);
@@ -65,7 +64,7 @@ function ConsentRegisterPage() {
 
   const invitedByInvitation = Boolean(registrationTicket && invitationFlow);
   const declaredAge = getDeclaredAge(birthDate);
-  const needsGuardian = !invitedByInvitation && declaredAge !== null && declaredAge < 14;
+  const isUnderMinimumAge = !invitedByInvitation && declaredAge !== null && declaredAge < 14;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -74,6 +73,18 @@ function ConsentRegisterPage() {
 
     if (!supabase) {
       setError("Il sito non è ancora collegato a Supabase.");
+      return;
+    }
+    if (!registrationTicket && declaredAge === null) {
+      setError("Inserisci una data di nascita valida.");
+      return;
+    }
+    if (!registrationTicket && declaredAge !== null && declaredAge < 14) {
+      setError("Notebook Scuola è riservato a chi ha compiuto 14 anni. Non è possibile creare account per persone più giovani.");
+      return;
+    }
+    if (registrationTicket && invitationFlow !== "age") {
+      setError("Il collegamento personale non è valido. Avvia nuovamente la procedura di registrazione.");
       return;
     }
     if (registrationTicket && password.length < 8) {
@@ -94,7 +105,6 @@ function ConsentRegisterPage() {
             email: email.trim(),
             birthDate,
             ageDeclarationAccepted,
-            guardianEmail: needsGuardian ? guardianEmail.trim() : undefined,
           }),
         });
         const requestResult = await requestResponse.json().catch(() => ({}));
@@ -154,9 +164,7 @@ function ConsentRegisterPage() {
 
         {invitedByInvitation && (
           <div className="alert alert-success">
-            {invitationFlow === "parent"
-              ? "Il genitore o tutore ha autorizzato la registrazione. Completa i dati per creare il tuo account."
-              : "Hai aperto il link personale inviato al tuo indirizzo email. Completa i dati per creare il tuo account."}
+            Hai aperto il link personale inviato al tuo indirizzo email. Completa i dati per creare il tuo account.
           </div>
         )}
 
@@ -202,21 +210,7 @@ function ConsentRegisterPage() {
                 />
               </div>
 
-              {needsGuardian && (
-                <div className="field">
-                  <label htmlFor="register-guardian-email">Email del genitore o tutore</label>
-                  <input
-                    id="register-guardian-email"
-                    type="email"
-                    required
-                    autoComplete="email"
-                    placeholder="genitore@email.com"
-                    value={guardianEmail}
-                    onChange={(event) => setGuardianEmail(event.target.value)}
-                  />
-                  <small>L'account non verrà creato prima dell'autorizzazione del genitore o tutore.</small>
-                </div>
-              )}
+              <small>Notebook Scuola è riservato a chi ha compiuto almeno 14 anni. La data di nascita viene dichiarata dall’utente; il link email verifica soltanto il controllo della casella.</small>
 
               <div className="field">
                 <label style={{ display: "flex", alignItems: "flex-start", gap: 9, fontWeight: 500, lineHeight: 1.5 }}>
@@ -257,9 +251,7 @@ function ConsentRegisterPage() {
               ? "Elaborazione…"
               : invitedByInvitation
                 ? "Crea account e invia conferma"
-                : needsGuardian
-                  ? "Invia richiesta al genitore"
-                  : "Invia link di verifica"}
+                : "Invia link di verifica"}
             <UserPlus size={16} />
           </button>
         </form>
