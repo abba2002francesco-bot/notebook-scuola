@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/termini" },
 };
 
-const updatedAt = "29 novembre 2026";
+const updatedAt = "30 novembre 2026";
 
 export default function TermsPage() {
   return (
@@ -42,7 +42,7 @@ export default function TermsPage() {
             <li>L’utente deve fornire informazioni corrette e mantenere aggiornati i dati del profilo.</li>
             <li>L’utente è responsabile delle attività svolte tramite il proprio account, salvo uso non autorizzato tempestivamente segnalato.</li>
             <li>Il collegamento Google è facoltativo e richiede un’autorizzazione separata. L’utente può revocarlo dal sito o dalle impostazioni del proprio Account Google.</li>
-            <li>Per chi dichiara meno di 14 anni, la creazione dell’account avviene soltanto dopo la conferma e il consenso di un genitore o tutore. Per gli utenti di almeno 14 anni è prevista la verifica personale dell’indirizzo email.</li>
+            <li>La registrazione è riservata alle persone che hanno compiuto almeno 14 anni. La data di nascita viene dichiarata dall’utente e il server rifiuta le richieste sotto questa soglia; il link email verifica il controllo della casella, non costituisce una verifica indipendente dell’età. Non è più previsto un percorso di nuova registrazione con consenso genitoriale.</li>
             <li>Durante la Public Preview della Gemini Notebook API, il collegamento è attualmente disponibile con account Google personali; gli account Google Workspace non sono supportati.</li>
           </ul>
 
@@ -99,7 +99,7 @@ export default function TermsPage() {
 
           <h2>10. Minori</h2>
           <p>
-            Il servizio è dedicato alla condivisione di risorse di studio e può essere utilizzato da persone in età scolastica. Gli utenti devono evitare di pubblicare dati personali o immagini identificabili di altri studenti. Per gli utenti che dichiarano meno di 14 anni, l’account viene creato soltanto dopo la dichiarazione e il consenso esplicito di un genitore o tutore attraverso il link inviato alla sua email; lo studente riceve poi un link personale per completare la registrazione. Per gli utenti di almeno 14 anni è prevista la verifica personale dell’indirizzo email, che non costituisce di per sé una verifica dell'età. Prima di consentire l'uso diretto dell'assistente AI da parte di minorenni, il Gestore deve completare e documentare misure adeguate di verifica dell'età, tutela, moderazione e gestione delle segnalazioni, oltre a verificare gli obblighi normativi applicabili. Fino a tale verifica l'assistente AI non deve essere reso disponibile pubblicamente ai minori. Le presenti condizioni non sostituiscono le regole nazionali sulla capacità del minore di concludere contratti.
+            Notebook Scuola è riservato alle persone che hanno compiuto almeno 14 anni. Le nuove registrazioni per chi ha meno di 14 anni vengono rifiutate anche dal server e non è più disponibile il percorso di registrazione con consenso genitoriale. La data di nascita è dichiarata dall’utente e il link email verifica il controllo della casella, non l’età. Gli account creati in precedenza tramite il vecchio percorso genitoriale non vengono cancellati automaticamente e restano soggetti alla verifica della loro idoneità prima di abilitare funzioni AI. Le persone tra 14 e 17 anni restano minorenni: il requisito di 14 anni riguarda l’accesso al servizio e il consenso digitale nei casi previsti dalla legge, ma non attribuisce la maggiore età né risolve automaticamente la capacità di concludere ogni contratto. Prima di consentire l’interazione diretta con Claude API da parte di utenti minorenni, il Gestore deve completare e documentare i sistemi di age assurance e le misure di tutela richieste per i servizi destinati ai minori, tra cui moderazione e filtraggio, monitoraggio e gestione delle segnalazioni, risorse educative e procedure di intervento. Fino al completamento di tali misure, Claude non deve essere disponibile pubblicamente agli utenti di età inferiore a 18 anni. Gli utenti devono evitare di pubblicare dati personali o immagini identificabili di altri studenti. Le presenti condizioni non sostituiscono le regole nazionali sulla capacità del minore di concludere contratti.
           </p>
 
           <h2>11. Responsabilità</h2>
