@@ -97,6 +97,9 @@ export async function POST(request: NextRequest) {
   if (body.ageDeclarationAccepted !== true) {
     return jsonError("Conferma che la data di nascita inserita è corretta.", 400);
   }
+  if (age < 14) {
+    return jsonError("Notebook Scuola è riservato a chi ha compiuto almeno 14 anni. Non è possibile creare account per persone più giovani.", 403);
+  }
 
   try {
     const admin = createSupabaseAdmin();
