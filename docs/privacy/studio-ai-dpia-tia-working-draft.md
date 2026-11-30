@@ -37,14 +37,14 @@ Per ciascun fornitore vanno raccolti e archiviati i DPA/termini, l'elenco dei su
 
 ### 3.1 Registrazione e account
 
-La registrazione richiede nome visualizzato, email e data di nascita dichiarata. La data di nascita serve a instradare la procedura e non viene conservata nella richiesta genitoriale secondo il codice osservato.
+La registrazione richiede nome visualizzato, email e data di nascita dichiarata. Le nuove registrazioni sono riservate a persone che dichiarano di aver compiuto almeno 14 anni: il backend calcola l'età e rifiuta le richieste sotto i 14 anni. Per le richieste ammesse viene creato un ticket monouso e inviato un link personale per verificare l'indirizzo email. La data di nascita non viene conservata nel ticket di registrazione né nel profilo pubblico.
 
-- Per chi dichiara meno di 14 anni, prima della creazione dell'account viene inviata un'email a un genitore/tutore. Il responsabile dichiara il proprio ruolo, nome e relazione e autorizza la registrazione. Lo studente riceve poi un link personale.
-- Per chi dichiara almeno 14 anni, viene inviato un link personale per verificare l'indirizzo email.
-- La data di nascita è autodichiarata; il flusso non equivale a verifica documentale dell'identità o dell'età.
-- Per Studio è previsto un consenso AI ulteriore e separato; per account creati tramite consenso genitoriale è previsto un ulteriore passaggio dedicato al genitore/tutore.
+- Non vengono più avviate nuove richieste di autorizzazione genitoriale per registrazioni under 14.
+- La data di nascita è autodichiarata; la verifica email dimostra il controllo della casella, non l'età della persona e non equivale a verifica documentale o age assurance indipendente.
+- Le richieste e gli account storici creati con il precedente percorso genitoriale restano conservati secondo i tempi applicabili e non vengono cancellati da questa modifica.
+- Per Studio è previsto un consenso AI ulteriore e separato; gli account storici associati al precedente percorso genitoriale non sono convertiti automaticamente e devono essere valutati separatamente.
 
-**Da decidere/documentare:** misure proporzionate e affidabili per verificare l'età quando il rischio del servizio lo richiede; obblighi e capacità contrattuale dei minori; tempi documentali per conservare le prove dei consensi.
+**Da decidere/documentare:** misure proporzionate e affidabili per verificare l'età, in particolare degli utenti 14–17, quando il rischio del servizio lo richiede; obblighi e capacità contrattuale dei minori; tempi documentali per conservare le prove dei consensi.
 
 ### 3.2 Tutor AI Studio
 
@@ -96,9 +96,10 @@ Notebook Scuola non dispone di un accordo Zero Data Retention (ZDR). I dati cons
 ## 6. Minori e sicurezza
 
 Misure tecniche già presenti nel codice osservato:
-- consenso genitoriale prima della creazione dell'account per il percorso under 14;
-- verifica email per il percorso 14+;
-- consenso Studio distinto; ulteriore autorizzazione del genitore per account con precedente percorso genitoriale;
+- controllo server-side del requisito minimo di 14 anni per le nuove registrazioni;
+- verifica email per il percorso 14+ (controllo della casella, non dell'età);
+- nessuna nuova registrazione con percorso genitoriale; conservazione dei record storici senza cancellazione;
+- consenso Studio distinto; gli account storici del precedente percorso genitoriale restano da valutare separatamente;
 - allow-list server-side degli account tester Preview, oltre al controllo del percorso di registrazione;
 - limiti d'uso per utente e globali;
 - classificazione di sicurezza prima della generazione e sulla bozza della risposta; comportamento fail-closed in caso di indisponibilità;
@@ -107,8 +108,9 @@ Misure tecniche già presenti nel codice osservato:
 
 Limiti e rischi residui:
 - la data di nascita è autodichiarata e la verifica email dimostra il controllo della casella, non l'età;
+- le nuove registrazioni sono bloccate dal server per chi dichiara meno di 14 anni; questo non risolve il requisito Anthropic di age assurance per gli utenti 14–17, che restano minorenni;
 - Anthropic Support ha comunicato il 29 novembre 2026 che per prodotti con interazione diretta da parte di minori (under 18) si devono seguire le sue linee guida per le organizzazioni che servono minori. La guida indica sistemi di age verification, moderazione/filtraggio, monitoraggio/segnalazione, risorse educative e divulgazione del fatto che si interagisce con un'AI; Anthropic può svolgere audit e può sospendere l'accesso in caso di mancata adozione delle misure richieste o violazioni ricorrenti;
-- il sistema attuale di registrazione usa una data di nascita dichiarata e verifica l'email, ma non costituisce un sistema di age assurance sufficiente a dimostrare l'età. Prima di permettere ai minori di interagire direttamente con Claude, il Titolare deve selezionare e implementare un sistema proporzionato e documentato di verifica/assicurazione dell'età oppure escludere temporaneamente i minori dalla funzione AI pubblica. Il semplice consenso genitoriale per l'under 14 non risolve da solo la verifica dell'età;
+- il sistema attuale di registrazione usa una data di nascita dichiarata e verifica l'email, ma non costituisce un sistema di age assurance sufficiente a dimostrare l'età. Prima di permettere ai minori di interagire direttamente con Claude, il Titolare deve selezionare e implementare un sistema proporzionato e documentato di verifica/assicurazione dell'età oppure escludere temporaneamente i minori dalla funzione AI pubblica. Il semplice consenso genitoriale per il precedente percorso under 14 non risolve da solo la verifica dell'età;
 - il codice Studio contiene un prompt dedicato agli studenti minorenni, controlli automatici su domanda e bozza di risposta, fail-closed in caso di indisponibilità e indicazioni a rivolgersi a un adulto di fiducia e al 114/112 nei casi di pericolo. Questi controlli sono parte del programma di sicurezza, ma non sostituiscono age assurance, procedure operative o revisione umana;
 - il disclosure AI è visibile in modo persistente nell'intestazione della chat e sarà esplicitato ancora meglio nel testo dell'interfaccia; deve restare visibile anche quando si riaprono conversazioni esistenti;
 - i filtri automatici non sono infallibili e possono avere falsi positivi o negativi;
@@ -130,7 +132,7 @@ Per ogni finalità vanno individuati e documentati base giuridica, necessità, p
 |---|---|---|
 | Trasferimento di prompt e documenti estratti negli USA | Invio limitato agli estratti pertinenti; inference geo esplicita | DPA, SCC/adeguatezza, TIA e misure supplementari |
 | Accesso AI di un utente non autorizzato | Autenticazione server-side, proprietà notebook, consenso versionato | Test di autorizzazione e revisione indipendente |
-| Uso da parte di minori | Flusso genitoriale, consenso separato, allow-list tester Preview | Valutazione adeguatezza età e capacità contrattuale |
+| Uso da parte di minori | Registrazione 14+ con DOB dichiarata, consenso separato, allow-list tester Preview | Age assurance per 14–17, tutela, capacità contrattuale e procedure operative |
 | Risposte pericolose o improprie | Classificazione input/output e fail-closed | Red-team, misurazione falsi negativi, escalation |
 | Caricamento di dati sensibili o di terzi | Avvisi e limiti sui file | Policy esplicita, filtri/rimozione e training utenti |
 | Conservazione eccessiva | Log sicurezza senza contenuti, retention prevista 90 giorni | Verificare job di purge e definire retention per ogni tabella |
@@ -149,7 +151,7 @@ Le seguenti condizioni devono essere soddisfatte prima di abilitare qualsiasi ch
 8. implementazione e test di un consenso persistente lato server per i suggerimenti di pubblicazione, con revoca e gestione dei minori;
 9. approvazione operativa separata per Studio e per i suggerimenti pubblicazione.
 
-**Stato operativo al 29 novembre 2026:** AI Studio disattivata tramite `STUDY_AI_ENABLED=false` e `STUDY_AI_DATA_PROCESSING_APPROVED=false` nel progetto DEV secondo l'impostazione comunicata dal gestore. La funzione dei suggerimenti è bloccata dal nuovo gate server-side default-deny. Nessuna di queste misure modifica il sito Production. Anthropic Support ha risposto il 29 novembre 2026: uso individuale API ammesso in linea generale; Commercial Terms obbligatori anche per persone fisiche; DPA/SCC incorporato automaticamente all'accettazione dei Commercial Terms; per utenti minorenni, seguire le linee guida per organizzazioni che servono minori; ogni chatbot consumer-facing deve identificare l'interazione AI, almeno all'inizio della chat o nell'interfaccia. La disclosure è presente nell'interfaccia Studio ed è stata resa più esplicita nel branch. L'age assurance resta incompleta e costituisce un blocco all'uso pubblico di Claude da parte dei minori. La riattivazione non deve avvenire automaticamente a seguito della risposta Anthropic: i gate devono essere riesaminati uno per uno.
+**Stato operativo al 30 novembre 2026:** la registrazione in Preview è stata limitata alle persone che dichiarano di aver compiuto almeno 14 anni; il server rifiuta le nuove richieste under 14 e il percorso di consenso genitoriale è disattivato per le nuove registrazioni. I dati e gli account storici non sono stati cancellati. Questo non risolve l'age assurance per gli utenti 14–17. AI Studio disattivata tramite `STUDY_AI_ENABLED=false` e `STUDY_AI_DATA_PROCESSING_APPROVED=false` nel progetto DEV secondo l'impostazione comunicata dal gestore. La funzione dei suggerimenti è bloccata dal nuovo gate server-side default-deny. Nessuna di queste misure modifica il sito Production. Anthropic Support ha risposto il 29 novembre 2026: uso individuale API ammesso in linea generale; Commercial Terms obbligatori anche per persone fisiche; DPA/SCC incorporato automaticamente all'accettazione dei Commercial Terms; per utenti minorenni, seguire le linee guida per organizzazioni che servono minori; ogni chatbot consumer-facing deve identificare l'interazione AI, almeno all'inizio della chat o nell'interfaccia. La disclosure è presente nell'interfaccia Studio ed è stata resa più esplicita nel branch. L'age assurance resta incompleta e costituisce un blocco all'uso pubblico di Claude da parte dei minori. La riattivazione non deve avvenire automaticamente a seguito della risposta Anthropic: i gate devono essere riesaminati uno per uno.
 
 ## 10. Evidenze da archiviare
 
