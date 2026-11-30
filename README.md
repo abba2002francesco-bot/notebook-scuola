@@ -153,13 +153,13 @@ Questa è una prima versione funzionante del prodotto, non una piattaforma già 
 - **Gestione contenuti essenziale:** l'autore può eliminare il proprio notebook, ma non modificarlo dalla UI in questa versione.
 - **Email:** per un uso pubblico più ampio configura un SMTP personalizzato per i messaggi di conferma e recupero password.
 - **Aspetti legali:** prima di invitare il pubblico, aggiungi una vera informativa privacy GDPR, la gestione dei cookie se usi strumenti non essenziali, termini del servizio, contatto per richieste di rimozione e informazioni sul titolare del sito. Non ho inserito dati personali o riferimenti legali inventati.
-- **Minori:** il pubblico scolastico può includere minorenni. Evita nomi precisi delle scuole, dati personali e immagini identificabili; valuta con un professionista gli adempimenti applicabili prima di renderlo un servizio aperto ai minori.
+- **Età minima:** le nuove registrazioni sono riservate a chi ha compiuto almeno 14 anni; il backend rifiuta le richieste sotto soglia e non avvia più il percorso di consenso genitoriale. La data di nascita è autodichiarata e la verifica email dimostra il controllo della casella, non l’età. Gli utenti di 14–17 anni restano minorenni e richiedono misure di tutela specifiche per l’eventuale accesso diretto a Claude.
 
 ## Stato delle funzioni AI
 
 L'integrazione dell'assistente Studio è predisposta con Anthropic/Claude, ma **rimane disattivata** finché non vengono completate le verifiche contrattuali, privacy e sui trasferimenti internazionali. In ambiente DEV i gate `STUDY_AI_ENABLED` e `STUDY_AI_DATA_PROCESSING_APPROVED` devono rimanere `false` fino a un'approvazione documentata.
 
-Anche i suggerimenti AI per la pubblicazione delle schede sono disattivati per impostazione predefinita. Il backend richiede `ANTHROPIC_SUGGESTIONS_ENABLED=true` e la UI richiede separatamente `NEXT_PUBLIC_ANTHROPIC_SUGGESTIONS_ENABLED=true`. **Non impostare queste variabili a `true`** finché non è stata implementata e testata la registrazione persistente del consenso lato server, compresi revoca e percorso genitoriale quando necessario.
+Anche i suggerimenti AI per la pubblicazione delle schede sono disattivati per impostazione predefinita. Il backend richiede `ANTHROPIC_SUGGESTIONS_ENABLED=true` e la UI richiede separatamente `NEXT_PUBLIC_ANTHROPIC_SUGGESTIONS_ENABLED=true`. **Non impostare queste variabili a `true`** finché non è stata implementata e testata la registrazione persistente del consenso lato server, compresa la revoca, e non sono stati completati i requisiti contrattuali, privacy, trasferimenti e age assurance per gli eventuali utenti minorenni.
 
 La bozza di valutazione tecnica e dei trasferimenti è in `docs/privacy/studio-ai-dpia-tia-working-draft.md`; è un documento di lavoro e non una DPIA/TIA approvata.
 
